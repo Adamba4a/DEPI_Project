@@ -1,0 +1,69 @@
+# ========================
+# .NET / Backend
+# ========================
+bin/
+obj/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+.vs/
+*.nupkg
+*.snupkg
+project.lock.json
+artifacts/
+
+# ========================
+# Node / Frontend
+# ========================
+node_modules/
+.next/
+out/
+.turbo/
+*.tsbuildinfo
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.pnpm-store/
+
+# ========================
+# IDE & OS
+# ========================
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ========================
+# Testing & Coverage
+# ========================
+TestResults/
+coverage/
+.nyc_output/
+lcov.info
+
+# ========================
+# Environment
+# ========================
+.env
+.env.local
+.env.*.local
+appsettings.*.local.json
+
+# ========================
+# Database
+# ========================
+*.sql.bak
+*.db
+
+# ========================
+# Misc
+# ========================
+*.log
+tmp/
+temp/
