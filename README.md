@@ -41,11 +41,11 @@ DEPI_Project/
 │   │       └── ReservationService.cs
 │   └── MedicineFinder.Tests/         # xUnit test project
 │
-├── frontend/                         # Next.js + React + TypeScript (scaffold placeholder)
+├── frontend/                         # React + TypeScript (Vite scaffold placeholder)
 │   └── README.md                     #   Setup instructions & API reference
 │
 ├── database/                         # Database reference files
-│   ├── schema.sql                    #   Full MySQL schema (16 tables from ER diagram)
+│   ├── schema.sql                    #   Full SQL Server schema (16 tables from ER diagram)
 │   ├── migrations/                   #   Future migration scripts
 │   └── seeds/                        #   Future seed data
 │
@@ -67,15 +67,15 @@ DEPI_Project/
 |------------|---------------|----------------------|
 | .NET SDK   | 8.0+          | Backend              |
 | Node.js    | 18+ (LTS)     | Frontend             |
-| MySQL      | 8.0+          | Database             |
+| SQL Server | 2022 Express/Developer+ | Database       |
 | pnpm       | 9+            | Frontend packages    |
 
 ### 1. Database
 
-The database schema is designed and ready. Import it:
+Create an empty `MedicineFinder` database in SQL Server Management Studio, then import the schema:
 
 ```bash
-mysql -u root -p < database/schema.sql
+sqlcmd -S localhost\\SQLEXPRESS -E -d MedicineFinder -i database/schema.sql
 ```
 
 ### 2. Backend
@@ -88,18 +88,18 @@ dotnet run --project MedicineFinder.API
 
 The API starts at **http://localhost:5000** with Swagger UI at **http://localhost:5000/swagger**.
 
-> **Configuration:** Edit `backend/MedicineFinder.API/appsettings.Development.json` to set your MySQL connection string and JWT secret.
+> **Configuration:** Edit `backend/MedicineFinder.API/appsettings.Development.json` to set your SQL Server connection string and JWT secret.
 
 ### 3. Frontend
 
 ```bash
 cd frontend
-npx create-next-app@latest . --typescript --tailwind --eslint --app --src-dir --import-alias "@/*"
+pnpm create vite . --template react-ts
 pnpm install
 pnpm dev
 ```
 
-The frontend starts at **http://localhost:3000** and proxies API calls to `localhost:5000`.
+The frontend starts at **http://localhost:5173** by default and proxies API calls to `localhost:5000`.
 
 ---
 
@@ -150,9 +150,9 @@ Mapped from the ER diagram — see `docs/design/ER_Diagram.png` and `database/sc
 
 ```
 ┌───────────────┐     ┌──────────────────┐     ┌─────────────┐
-│   Next.js     │────▶│  ASP.NET Core    │────▶│    MySQL    │
+│ React + Vite  │────▶│  ASP.NET Core    │────▶│ SQL Server  │
 │   Frontend    │ API │  Web API (.NET 8) │ EF  │  Database   │
-│  :3000        │     │  :5000           │Core │             │
+│  :5173        │     │  :5000           │Core │             │
 └───────────────┘     └──────────────────┘     └─────────────┘
                               │
                       ┌───────┴────────┐

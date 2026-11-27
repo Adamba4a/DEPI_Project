@@ -44,7 +44,7 @@ public class PharmacyService : IPharmacyService
                 p.ProviderId, p.Name, p.City, p.Address,
                 p.Latitude, p.Longitude,
                 p.OperatingHours.Select(h => new OperatingHoursDto(
-                    h.DayOfWeek, h.OpenTime.ToString(), h.CloseTime.ToString()
+                    h.DayOfWeek, h.OpenTime.ToString(), h.CloseTime.ToString(), h.IsClosed
                 )).ToList()
             ))
             .ToListAsync();
@@ -64,7 +64,7 @@ public class PharmacyService : IPharmacyService
             p.ProviderId, p.Name, p.City, p.Address,
             p.Latitude, p.Longitude,
             p.OperatingHours.Select(h => new OperatingHoursDto(
-                h.DayOfWeek, h.OpenTime.ToString(), h.CloseTime.ToString()
+                h.DayOfWeek, h.OpenTime.ToString(), h.CloseTime.ToString(), h.IsClosed
             )).ToList()
         );
     }

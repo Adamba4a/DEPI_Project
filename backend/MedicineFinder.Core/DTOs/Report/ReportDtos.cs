@@ -1,23 +1,25 @@
 namespace MedicineFinder.Core.DTOs.Report;
 
-public record CreateIssueReportRequest(
+public record CreateUserReportRequest(
     int? ReservationId,
+    int ListingId,
     string IssueType,
-    string? PlainSet
+    string? PhotoUrl
 );
 
-public record IssueReportDto(
+public record UserReportDto(
     int ReportId,
     int PatientId,
     int? ReservationId,
+    int ListingId,
     string IssueType,
-    string? PlainSet,
+    string? PhotoUrl,
     DateTime ReportedAt
 );
 
 public record CreateWaitlistRequest(
     int MedicineId,
-    int? LocationId = null,
+    int LocationId,
     decimal? MaxRadiusMiles = null
 );
 

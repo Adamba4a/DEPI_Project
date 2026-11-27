@@ -39,9 +39,10 @@ public record AlternativeDto(
 
 public record ListingDto(
     int ListingId,
-    decimal? Price,
+    decimal Price,
+    int StockQuantity,
     ProviderSummaryDto Provider,
-    bool? IsAvailable
+    bool IsAvailable
 );
 
 public record ProviderSummaryDto(

@@ -9,5 +9,6 @@ public record ReservationDto(
     int ListingId,
     string MedicineName,
     string PharmacyName,
+    string Status,
     DateTime ReservedAt
 );

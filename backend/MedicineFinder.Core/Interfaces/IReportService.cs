@@ -2,10 +2,10 @@ using MedicineFinder.Core.DTOs.Report;
 
 namespace MedicineFinder.Core.Interfaces;
 
-public interface IReportService
+public interface IUserReportService
 {
-    Task<IssueReportDto> CreateIssueReportAsync(int patientId, CreateIssueReportRequest request);
-    Task<List<IssueReportDto>> GetReportsByPatientAsync(int patientId);
+    Task<UserReportDto> CreateUserReportAsync(int patientId, CreateUserReportRequest request);
+    Task<List<UserReportDto>> GetReportsByPatientAsync(int patientId);
 }
 
 public interface IWaitlistService

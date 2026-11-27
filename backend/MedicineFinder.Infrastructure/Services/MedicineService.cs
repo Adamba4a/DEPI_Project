@@ -55,7 +55,6 @@ public class MedicineService : IMedicineService
             .Include(x => x.Ingredient)
             .Include(x => x.AlternativesAsSource).ThenInclude(a => a.AltMedicine)
             .Include(x => x.Listings).ThenInclude(l => l.Provider)
-            .Include(x => x.Listings).ThenInclude(l => l.AvailabilityObservations)
             .FirstOrDefaultAsync(x => x.MedicineId == medicineId);
 
         if (m is null) return null;
@@ -69,16 +68,13 @@ public class MedicineService : IMedicineService
                 a.AltMedicine.BrandName, a.AltMedicine.DosageStrength
             )).ToList(),
             m.Listings.Select(l => new ListingDto(
-                l.ListingId, l.Price,
+                l.ListingId, l.Price, l.StockQuantity,
                 new ProviderSummaryDto(
                     l.Provider.ProviderId, l.Provider.Name,
                     l.Provider.City, l.Provider.Address,
                     l.Provider.Latitude, l.Provider.Longitude
                 ),
-                l.AvailabilityObservations
-                    .OrderByDescending(a => a.ObservedAt)
-                    .Select(a => (bool?)a.IsAvailable)
-                    .FirstOrDefault()
+                l.IsAvailable
             )).ToList()
         );
     }

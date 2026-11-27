@@ -12,8 +12,9 @@ public record PharmacyDto(
 
 public record OperatingHoursDto(
     int DayOfWeek,
-    string OpenTime,
-    string CloseTime
+    string? OpenTime,
+    string? CloseTime,
+    bool IsClosed
 );
 
 public record PharmacySearchRequest(

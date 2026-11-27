@@ -12,7 +12,7 @@ public class Patient
     // Navigation
     public ICollection<Session> Sessions { get; set; } = new List<Session>();
     public ICollection<Reservation> Reservations { get; set; } = new List<Reservation>();
-    public ICollection<IssueReport> IssueReports { get; set; } = new List<IssueReport>();
+    public ICollection<UserReport> UserReports { get; set; } = new List<UserReport>();
     public ICollection<Waitlist> Waitlists { get; set; } = new List<Waitlist>();
     public ICollection<UserLocation> Locations { get; set; } = new List<UserLocation>();
 }

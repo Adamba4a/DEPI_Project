@@ -24,6 +24,7 @@ public class ReservationService : IReservationService
         {
             PatientId = patientId,
             ListingId = request.ListingId,
+            Status = "Pending",
             ReservedAt = DateTime.UtcNow
         };
 
@@ -35,6 +36,7 @@ public class ReservationService : IReservationService
             listing.ListingId,
             listing.Medicine.Name,
             listing.Provider.Name,
+            reservation.Status,
             reservation.ReservedAt
         );
     }
@@ -51,6 +53,7 @@ public class ReservationService : IReservationService
                 r.ListingId,
                 r.Listing.Medicine.Name,
                 r.Listing.Provider.Name,
+                r.Status,
                 r.ReservedAt
             ))
             .ToListAsync();
