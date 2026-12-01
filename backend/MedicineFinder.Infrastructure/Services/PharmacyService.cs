@@ -129,6 +129,7 @@ public class PharmacyService : IPharmacyService
             .Where(l => l.MedicineId == request.MedicineId)
             .Include(l => l.Medicine)
             .Include(l => l.Provider).ThenInclude(p => p.OperatingHours)
+            .Include(l => l.StockHistories)
             .ToListAsync();
 
         var utcNow = DateTime.UtcNow;
@@ -137,6 +138,7 @@ public class PharmacyService : IPharmacyService
             .Select(l =>
             {
                 var openStatus = PharmacyEvaluator.EvaluateOpenStatus(l.Provider, utcNow, request.UtcOffsetMinutes);
+                var freshness = PharmacyEvaluator.EvaluateFreshness(l.StockHistories, utcNow);
                 var distance = PharmacyEvaluator.CalculateDistance(
                     request.Latitude,
                     request.Longitude,
@@ -163,7 +165,10 @@ public class PharmacyService : IPharmacyService
                     distance?.DistanceMiles,
                     distance?.DistanceKm,
                     distance?.EstimatedDriveMinutes,
-                    distance?.EstimatedWalkMinutes
+                    distance?.EstimatedWalkMinutes,
+                    freshness.LastObservedAt,
+                    freshness.IsStale,
+                    freshness.FreshnessStatus
                 );
             })
             .Where(x => !request.HideClosed || x.IsOpenNow);

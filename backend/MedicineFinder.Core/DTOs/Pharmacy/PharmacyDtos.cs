@@ -64,5 +64,8 @@ public record PharmacyMedicineListingDto(
     decimal? DistanceMiles,
     decimal? DistanceKm,
     int? EstimatedDriveMinutes,
-    int? EstimatedWalkMinutes
+    int? EstimatedWalkMinutes,
+    DateTime? LastObservedAt = null,
+    bool IsStale = false,
+    string FreshnessStatus = "Verified"
 );

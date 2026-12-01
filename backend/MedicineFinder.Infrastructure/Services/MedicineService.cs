@@ -124,6 +124,7 @@ public class MedicineService : IMedicineService
             .AsNoTracking()
             .Include(x => x.Ingredient)
             .Include(x => x.Listings).ThenInclude(l => l.Provider).ThenInclude(p => p.OperatingHours)
+            .Include(x => x.Listings).ThenInclude(l => l.StockHistories)
             .FirstOrDefaultAsync(x => x.MedicineId == medicineId);
 
         if (m is null) return null;
@@ -134,6 +135,7 @@ public class MedicineService : IMedicineService
             .Select(l =>
             {
                 var openStatus = PharmacyEvaluator.EvaluateOpenStatus(l.Provider, utcNow, utcOffsetMinutes);
+                var freshness = PharmacyEvaluator.EvaluateFreshness(l.StockHistories, utcNow);
                 var distance = PharmacyEvaluator.CalculateDistance(
                     latitude,
                     longitude,
@@ -160,7 +162,10 @@ public class MedicineService : IMedicineService
                         distance?.EstimatedDriveMinutes,
                         distance?.EstimatedWalkMinutes
                     ),
-                    l.IsAvailable && l.StockQuantity > 0
+                    l.IsAvailable && l.StockQuantity > 0,
+                    freshness.LastObservedAt,
+                    freshness.IsStale,
+                    freshness.FreshnessStatus
                 );
             })
             .Where(l => !hideClosed || l.Provider.IsOpenNow);

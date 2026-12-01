@@ -367,7 +367,7 @@ export function MedicineDetailPage() {
                   <th>Distance</th>
                   <th>Operating Hours</th>
                   <th>Price</th>
-                  <th>Stock</th>
+                  <th>Stock &amp; Freshness</th>
                   <th>Actions</th>
                 </tr>
               </thead>
@@ -407,13 +407,25 @@ export function MedicineDetailPage() {
                         <strong>EGP {listing.price.toFixed(2)}</strong>
                       </td>
                       <td>
-                        <span
-                          className={`status-badge ${
-                            listing.isAvailable ? 'status-available' : 'status-unavailable'
-                          }`}
-                        >
-                          {listing.isAvailable ? `✓ In stock (${listing.stockQuantity})` : '✗ Out of stock'}
-                        </span>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', alignItems: 'flex-start' }}>
+                          <span
+                            className={`status-badge ${
+                              listing.isAvailable ? 'status-available' : 'status-unavailable'
+                            }`}
+                          >
+                            {listing.isAvailable ? `✓ In stock (${listing.stockQuantity})` : '✗ Out of stock'}
+                          </span>
+                          {listing.isStale && (
+                            <span className="status-badge status-stale">
+                              ⏱ {listing.freshnessStatus}
+                            </span>
+                          )}
+                          <span className="field-hint">
+                            {listing.lastObservedAt
+                              ? `Updated ${new Date(listing.lastObservedAt).toLocaleDateString()}`
+                              : 'No recent update'}
+                          </span>
+                        </div>
                       </td>
                       <td>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>

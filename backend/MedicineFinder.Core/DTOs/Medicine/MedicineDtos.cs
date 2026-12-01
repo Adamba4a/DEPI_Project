@@ -64,7 +64,10 @@ public record ListingDto(
     decimal Price,
     int StockQuantity,
     ProviderSummaryDto Provider,
-    bool IsAvailable
+    bool IsAvailable,
+    DateTime? LastObservedAt = null,
+    bool IsStale = false,
+    string FreshnessStatus = "Verified"
 );
 
 public record ProviderSummaryDto(

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using MedicineFinder.Core.Interfaces;
 
 namespace MedicineFinder.API.Controllers;
 
@@ -8,20 +9,15 @@ namespace MedicineFinder.API.Controllers;
 [Authorize]
 public class UploadsController : ControllerBase
 {
-    private static readonly HashSet<string> AllowedExtensions = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ".jpg", ".jpeg", ".png", ".webp"
-    };
     private const long MaxBytes = 5 * 1024 * 1024; // 5 MB
+    private readonly IFileStorageService _storage;
 
-    private readonly IWebHostEnvironment _env;
-
-    public UploadsController(IWebHostEnvironment env) => _env = env;
+    public UploadsController(IFileStorageService storage) => _storage = storage;
 
     /// <summary>Upload an optional evidence photo for a pharmacy accountability report.</summary>
     [HttpPost("report-photo")]
     [RequestSizeLimit(MaxBytes)]
-    public async Task<IActionResult> UploadReportPhoto([FromForm] IFormFile? file)
+    public async Task<IActionResult> UploadReportPhoto([FromForm] IFormFile? file, CancellationToken cancellationToken)
     {
         if (file is null || file.Length == 0)
             return BadRequest(new { error = "Please attach a non-empty image file." });
@@ -29,20 +25,8 @@ public class UploadsController : ControllerBase
         if (file.Length > MaxBytes)
             return BadRequest(new { error = "Image size must not exceed 5 MB." });
 
-        var ext = Path.GetExtension(file.FileName);
-        if (string.IsNullOrEmpty(ext) || !AllowedExtensions.Contains(ext))
-            return BadRequest(new { error = "Only .jpg, .jpeg, .png, and .webp images are supported." });
-
-        var webRoot = _env.WebRootPath ?? Path.Combine(_env.ContentRootPath, "wwwroot");
-        var uploadDir = Path.Combine(webRoot, "uploads", "reports");
-        Directory.CreateDirectory(uploadDir);
-
-        var fileName = $"{Guid.NewGuid():N}{ext.ToLowerInvariant()}";
-        var fullPath = Path.Combine(uploadDir, fileName);
-
-        await using var stream = new FileStream(fullPath, FileMode.Create);
-        await file.CopyToAsync(stream);
-
-        return Ok(new { photoUrl = $"/uploads/reports/{fileName}" });
+        await using var stream = file.OpenReadStream();
+        var photoUrl = await _storage.SaveReportPhotoAsync(stream, file.FileName, cancellationToken);
+        return Ok(new { photoUrl });
     }
 }

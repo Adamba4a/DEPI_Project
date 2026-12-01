@@ -95,6 +95,9 @@ export interface ListingItem {
   stockQuantity: number;
   provider: ProviderSummary;
   isAvailable: boolean;
+  lastObservedAt: string | null;
+  isStale: boolean;
+  freshnessStatus: string;
 }
 
 export interface MedicineDetail {
@@ -160,6 +163,9 @@ export interface PharmacyMedicineListing {
   distanceKm: number | null;
   estimatedDriveMinutes: number | null;
   estimatedWalkMinutes: number | null;
+  lastObservedAt: string | null;
+  isStale: boolean;
+  freshnessStatus: string;
 }
 
 export interface ListingSummary {

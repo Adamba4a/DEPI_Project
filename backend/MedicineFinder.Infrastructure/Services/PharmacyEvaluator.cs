@@ -15,6 +15,12 @@ public record OpenStatusResult(
     string TodayHours
 );
 
+public record FreshnessResult(
+    DateTime? LastObservedAt,
+    bool IsStale,
+    string FreshnessStatus
+);
+
 /// <summary>
 /// Pure calculation helpers for Haversine distance and local operating hours evaluation.
 /// </summary>
@@ -99,4 +105,29 @@ public static class PharmacyEvaluator
     }
 
     private static double DegreesToRadians(double deg) => deg * (Math.PI / 180.0);
+
+    /// <summary>
+    /// Evaluates listing data freshness against SystemArchitecture.pdf (&gt;24h Unverified)
+    /// and UIUX.pdf (&gt;7 days May be outdated).
+    /// </summary>
+    public static FreshnessResult EvaluateFreshness(
+        IEnumerable<StockHistory> stockHistories,
+        DateTime utcNow)
+    {
+        var lastObservedAt = stockHistories
+            .OrderByDescending(s => s.RecordedAt)
+            .Select(s => (DateTime?)s.RecordedAt)
+            .FirstOrDefault();
+
+        if (!lastObservedAt.HasValue)
+            return new FreshnessResult(null, true, "Unverified");
+
+        var age = utcNow - DateTime.SpecifyKind(lastObservedAt.Value, DateTimeKind.Utc);
+        if (age > TimeSpan.FromDays(7))
+            return new FreshnessResult(lastObservedAt, true, "May be outdated");
+        if (age > TimeSpan.FromHours(24))
+            return new FreshnessResult(lastObservedAt, true, "Unverified");
+
+        return new FreshnessResult(lastObservedAt, false, "Verified");
+    }
 }
