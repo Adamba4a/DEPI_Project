@@ -20,22 +20,45 @@ public class ReservationService : IReservationService
             .FirstOrDefaultAsync(l => l.ListingId == request.ListingId)
             ?? throw new KeyNotFoundException("Listing not found.");
 
+        if (!listing.IsAvailable || listing.StockQuantity <= 0)
+            throw new InvalidOperationException("This medicine listing is currently out of stock.");
+
+        listing.StockQuantity -= 1;
+        if (listing.StockQuantity == 0)
+        {
+            listing.IsAvailable = false;
+        }
+
+        var now = DateTime.UtcNow;
+
         var reservation = new Reservation
         {
             PatientId = patientId,
             ListingId = request.ListingId,
             Status = "Pending",
-            ReservedAt = DateTime.UtcNow
+            ReservedAt = now
         };
 
         _db.Reservations.Add(reservation);
+        _db.StockHistories.Add(new StockHistory
+        {
+            ListingId = listing.ListingId,
+            Quantity = listing.StockQuantity,
+            ChangeType = "Reservation",
+            RecordedAt = now
+        });
+
         await _db.SaveChangesAsync();
 
         return new ReservationDto(
             reservation.ReservationId,
             listing.ListingId,
+            listing.MedicineId,
+            listing.ProviderId,
             listing.Medicine.Name,
             listing.Provider.Name,
+            listing.Provider.Address,
+            listing.Price,
             reservation.Status,
             reservation.ReservedAt
         );
@@ -44,6 +67,7 @@ public class ReservationService : IReservationService
     public async Task<List<ReservationDto>> GetByPatientAsync(int patientId)
     {
         return await _db.Reservations
+            .AsNoTracking()
             .Where(r => r.PatientId == patientId)
             .Include(r => r.Listing).ThenInclude(l => l.Medicine)
             .Include(r => r.Listing).ThenInclude(l => l.Provider)
@@ -51,8 +75,12 @@ public class ReservationService : IReservationService
             .Select(r => new ReservationDto(
                 r.ReservationId,
                 r.ListingId,
+                r.Listing.MedicineId,
+                r.Listing.ProviderId,
                 r.Listing.Medicine.Name,
                 r.Listing.Provider.Name,
+                r.Listing.Provider.Address,
+                r.Listing.Price,
                 r.Status,
                 r.ReservedAt
             ))
@@ -62,11 +90,24 @@ public class ReservationService : IReservationService
     public async Task<bool> CancelAsync(int patientId, int reservationId)
     {
         var reservation = await _db.Reservations
+            .Include(r => r.Listing)
             .FirstOrDefaultAsync(r => r.ReservationId == reservationId && r.PatientId == patientId);
 
-        if (reservation is null) return false;
+        if (reservation is null || reservation.Status == "Cancelled")
+            return false;
 
-        _db.Reservations.Remove(reservation);
+        reservation.Status = "Cancelled";
+        reservation.Listing.StockQuantity += 1;
+        reservation.Listing.IsAvailable = true;
+
+        _db.StockHistories.Add(new StockHistory
+        {
+            ListingId = reservation.ListingId,
+            Quantity = reservation.Listing.StockQuantity,
+            ChangeType = "Cancellation",
+            RecordedAt = DateTime.UtcNow
+        });
+
         await _db.SaveChangesAsync();
         return true;
     }

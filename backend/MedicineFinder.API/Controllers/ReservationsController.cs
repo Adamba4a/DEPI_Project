@@ -18,7 +18,7 @@ public class ReservationsController : ControllerBase
     private int GetPatientId() =>
         int.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
-    /// <summary>Reserve a medicine listing.</summary>
+    /// <summary>Reserve an in-stock medicine listing.</summary>
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateReservationRequest request)
     {
@@ -31,9 +31,13 @@ public class ReservationsController : ControllerBase
         {
             return NotFound(new { error = ex.Message });
         }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new { error = ex.Message });
+        }
     }
 
-    /// <summary>Get current user's reservations.</summary>
+    /// <summary>Get current user's reservation receipts.</summary>
     [HttpGet("mine")]
     public async Task<IActionResult> GetMine()
     {
@@ -41,11 +45,11 @@ public class ReservationsController : ControllerBase
         return Ok(result);
     }
 
-    /// <summary>Cancel a reservation.</summary>
+    /// <summary>Cancel a reservation and restore listing stock.</summary>
     [HttpDelete("{id:int}")]
     public async Task<IActionResult> Cancel(int id)
     {
         var success = await _reservations.CancelAsync(GetPatientId(), id);
-        return success ? NoContent() : NotFound();
+        return success ? NoContent() : NotFound(new { error = "Active reservation not found." });
     }
 }

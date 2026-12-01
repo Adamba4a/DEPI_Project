@@ -7,7 +7,21 @@ public record MedicineDto(
     string? DosageStrength,
     string? Route,
     string? DosageForm,
-    string? IngredientName
+    string? IngredientName,
+    decimal? LowestPrice = null,
+    int AvailableProviderCount = 0
+);
+
+public record MedicineSuggestionDto(
+    int MedicineId,
+    string Name,
+    string? BrandName,
+    string? IngredientName,
+    string? DosageStrength,
+    string? DosageForm,
+    decimal? LowestPrice,
+    int AvailableProviderCount,
+    string MatchType
 );
 
 public record MedicineSearchRequest(
@@ -34,7 +48,15 @@ public record AlternativeDto(
     int MedicineId,
     string Name,
     string? BrandName,
-    string? DosageStrength
+    string? DosageStrength,
+    string? Route = null,
+    string? DosageForm = null,
+    string? IngredientName = null,
+    decimal? LowestPrice = null,
+    int AvailableProviderCount = 0,
+    decimal? ClosestDistanceMiles = null,
+    string? ClosestPharmacyName = null,
+    int? ClosestListingId = null
 );
 
 public record ListingDto(
@@ -51,5 +73,12 @@ public record ProviderSummaryDto(
     string? City,
     string? Address,
     decimal? Latitude,
-    decimal? Longitude
+    decimal? Longitude,
+    bool IsOpenNow = false,
+    string HoursStatus = "Closed",
+    string TodayHours = "Hours unavailable",
+    decimal? DistanceMiles = null,
+    decimal? DistanceKm = null,
+    int? EstimatedDriveMinutes = null,
+    int? EstimatedWalkMinutes = null
 );

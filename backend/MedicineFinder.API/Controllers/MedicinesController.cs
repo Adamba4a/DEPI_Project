@@ -12,7 +12,7 @@ public class MedicinesController : ControllerBase
 
     public MedicinesController(IMedicineService medicines) => _medicines = medicines;
 
-    /// <summary>Search medicines by name, brand, ingredient, or filters.</summary>
+    /// <summary>Search medicines by name, brand, active ingredient, or filters.</summary>
     [HttpGet]
     public async Task<IActionResult> Search([FromQuery] MedicineSearchRequest request)
     {
@@ -20,19 +20,40 @@ public class MedicinesController : ControllerBase
         return Ok(new { items, total, request.Page, request.PageSize });
     }
 
-    /// <summary>Get full medicine details including alternatives & listings.</summary>
-    [HttpGet("{id:int}")]
-    public async Task<IActionResult> GetById(int id)
+    /// <summary>Real-time predictive autocomplete suggestions (activates once query has >= 3 characters).</summary>
+    [HttpGet("suggest")]
+    public async Task<ActionResult<List<MedicineSuggestionDto>>> Suggest(
+        [FromQuery] string q = "",
+        [FromQuery] int limit = 10)
     {
-        var result = await _medicines.GetByIdAsync(id);
-        return result is null ? NotFound() : Ok(result);
+        var suggestions = await _medicines.SuggestAsync(q, limit);
+        return Ok(suggestions);
     }
 
-    /// <summary>Get alternative medicines for a given medicine.</summary>
-    [HttpGet("{id:int}/alternatives")]
-    public async Task<IActionResult> GetAlternatives(int id)
+    /// <summary>Get full medicine details including verified alternatives and pharmacy listings sorted by distance/price.</summary>
+    [HttpGet("{id:int}")]
+    public async Task<IActionResult> GetById(
+        int id,
+        [FromQuery] decimal? latitude = null,
+        [FromQuery] decimal? longitude = null,
+        [FromQuery] int? utcOffsetMinutes = null,
+        [FromQuery] bool hideClosed = false,
+        [FromQuery] string sortBy = "distance",
+        [FromQuery] decimal? radiusMiles = null)
     {
-        var result = await _medicines.GetAlternativesAsync(id);
+        var result = await _medicines.GetByIdAsync(id, latitude, longitude, utcOffsetMinutes, hideClosed, sortBy, radiusMiles);
+        return result is null ? NotFound(new { error = "Medicine not found." }) : Ok(result);
+    }
+
+    /// <summary>Get clinically equivalent in-stock alternative medicines within optional search radius.</summary>
+    [HttpGet("{id:int}/alternatives")]
+    public async Task<IActionResult> GetAlternatives(
+        int id,
+        [FromQuery] decimal? latitude = null,
+        [FromQuery] decimal? longitude = null,
+        [FromQuery] decimal? radiusMiles = null)
+    {
+        var result = await _medicines.GetAlternativesAsync(id, latitude, longitude, radiusMiles);
         return Ok(result);
     }
 }

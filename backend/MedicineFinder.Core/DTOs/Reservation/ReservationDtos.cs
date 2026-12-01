@@ -7,8 +7,12 @@ public record CreateReservationRequest(
 public record ReservationDto(
     int ReservationId,
     int ListingId,
+    int MedicineId,
+    int ProviderId,
     string MedicineName,
     string PharmacyName,
+    string? PharmacyAddress,
+    decimal Price,
     string Status,
     DateTime ReservedAt
 );

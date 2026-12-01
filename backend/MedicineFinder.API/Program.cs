@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
+using MedicineFinder.API.Services;
 using MedicineFinder.Core.Interfaces;
 using MedicineFinder.Infrastructure.Data;
 using MedicineFinder.Infrastructure.Services;
@@ -19,10 +20,15 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 
 // ─── Services (DI) ───────────────────────────────────────
 builder.Services.AddSingleton<JwtService>();
+builder.Services.AddSingleton<IEncryptionService, AesEncryptionService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IMedicineService, MedicineService>();
 builder.Services.AddScoped<IPharmacyService, PharmacyService>();
 builder.Services.AddScoped<IReservationService, ReservationService>();
+builder.Services.AddScoped<ILocationService, LocationService>();
+builder.Services.AddScoped<IWaitlistService, WaitlistService>();
+builder.Services.AddScoped<IUserReportService, UserReportService>();
+builder.Services.AddHostedService<WaitlistMonitorBackgroundService>();
 
 // ─── Authentication ──────────────────────────────────────
 var jwtSecret = builder.Configuration["Jwt:Secret"] ?? "change-me-in-production-32chars!!";
@@ -50,7 +56,7 @@ builder.Services.AddCors(options =>
     options.AddPolicy("Frontend", policy =>
     {
         var origins = builder.Configuration.GetSection("Cors:Origins").Get<string[]>()
-            ?? new[] { "http://localhost:3000" };
+            ?? new[] { "http://localhost:5173", "http://localhost:3000" };
         policy.WithOrigins(origins)
               .AllowAnyHeader()
               .AllowAnyMethod()
@@ -67,7 +73,7 @@ builder.Services.AddSwaggerGen(c =>
     {
         Title = "MedicineFinder API",
         Version = "v1",
-        Description = "API for searching medicines, pharmacies, reservations and reports."
+        Description = "API for searching medicines, pharmacies, reservations, waitlists, alternatives, and reports."
     });
 
     c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
@@ -93,6 +99,10 @@ builder.Services.AddSwaggerGen(c =>
 
 var app = builder.Build();
 
+// Ensure wwwroot exists for uploaded accountability report photos
+var webRootPath = app.Environment.WebRootPath ?? Path.Combine(app.Environment.ContentRootPath, "wwwroot");
+Directory.CreateDirectory(webRootPath);
+
 // ─── Middleware Pipeline ─────────────────────────────────
 if (app.Environment.IsDevelopment())
 {
@@ -100,6 +110,7 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
+app.UseStaticFiles();
 app.UseCors("Frontend");
 app.UseAuthentication();
 app.UseAuthorization();
