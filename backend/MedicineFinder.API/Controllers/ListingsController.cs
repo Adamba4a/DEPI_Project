@@ -25,15 +25,15 @@ public class ListingsController : ControllerBase
             {
                 l.ListingId,
                 l.MedicineId,
-                MedicineName = l.Medicine.Name,
+                MedicineName = l.Medicine.Name ?? string.Empty,
                 l.Medicine.DosageStrength,
                 l.ProviderId,
                 PharmacyName = l.Provider.Name,
-                l.Provider.Address,
-                l.Provider.City,
+                Address = (string?)null,
+                City = (string?)null,
                 l.Price,
                 l.StockQuantity,
-                IsAvailable = l.IsAvailable && l.StockQuantity > 0
+                IsAvailable = (l.IsAvailable ?? true) && l.StockQuantity > 0
             })
             .FirstOrDefaultAsync();
 
@@ -53,11 +53,11 @@ public class ListingsController : ControllerBase
             {
                 l.ListingId,
                 l.MedicineId,
-                MedicineName = l.Medicine.Name,
+                MedicineName = l.Medicine.Name ?? string.Empty,
                 l.Medicine.DosageStrength,
                 l.Price,
                 l.StockQuantity,
-                IsAvailable = l.IsAvailable && l.StockQuantity > 0
+                IsAvailable = (l.IsAvailable ?? true) && l.StockQuantity > 0
             })
             .ToListAsync();
 

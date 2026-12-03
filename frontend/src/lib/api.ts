@@ -309,3 +309,15 @@ export const shortagesApi = {
     return apiRequest<ShortageAlert[]>('/api/shortages');
   },
 };
+
+export const locationsApi = {
+  save(latitude: number, longitude: number): Promise<{ locationId: number; latitude: number; longitude: number; recordedAt: string }> {
+    return apiRequest('/api/locations', {
+      method: 'POST',
+      body: JSON.stringify({ latitude, longitude }),
+    });
+  },
+  getMine(): Promise<Array<{ locationId: number; latitude: number; longitude: number; recordedAt: string }>> {
+    return apiRequest('/api/locations/mine');
+  },
+};

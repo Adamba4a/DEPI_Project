@@ -191,7 +191,7 @@ export function ReportIssuePage() {
                   <option value={0}>Select a pharmacy...</option>
                   {pharmacies.map((p) => (
                     <option key={p.providerId} value={p.providerId}>
-                      {p.name} ({p.city ?? 'N/A'})
+                      {p.name}{p.city ? ` (${p.city})` : ''}
                     </option>
                   ))}
                 </select>

@@ -37,6 +37,7 @@ public class UserReportService : IUserReportService
                 throw new KeyNotFoundException("Referenced reservation was not found for your account.");
         }
 
+        var now = DateTime.UtcNow;
         var report = new UserReport
         {
             PatientId = patientId,
@@ -44,7 +45,7 @@ public class UserReportService : IUserReportService
             ListingId = request.ListingId,
             IssueType = canonicalCategory,
             PhotoUrl = string.IsNullOrWhiteSpace(request.PhotoUrl) ? null : request.PhotoUrl.Trim(),
-            ReportedAt = DateTime.UtcNow
+            ReportedAt = now
         };
 
         _db.UserReports.Add(report);
@@ -55,11 +56,11 @@ public class UserReportService : IUserReportService
             report.PatientId,
             report.ReservationId,
             report.ListingId,
-            listing.Medicine.Name,
+            listing.Medicine.Name ?? string.Empty,
             listing.Provider.Name,
             report.IssueType,
             report.PhotoUrl,
-            report.ReportedAt
+            report.ReportedAt ?? now
         );
     }
 
@@ -76,11 +77,11 @@ public class UserReportService : IUserReportService
                 r.PatientId,
                 r.ReservationId,
                 r.ListingId,
-                r.Listing.Medicine.Name,
+                r.Listing.Medicine.Name ?? string.Empty,
                 r.Listing.Provider.Name,
                 r.IssueType,
                 r.PhotoUrl,
-                r.ReportedAt
+                r.ReportedAt ?? DateTime.UtcNow
             ))
             .ToListAsync();
     }

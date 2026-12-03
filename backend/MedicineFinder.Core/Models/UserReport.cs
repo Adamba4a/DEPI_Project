@@ -8,7 +8,7 @@ public class UserReport
     public int ListingId { get; set; }
     public string IssueType { get; set; } = string.Empty;
     public string? PhotoUrl { get; set; }
-    public DateTime ReportedAt { get; set; }
+    public DateTime? ReportedAt { get; set; }
 
     // Navigation
     public Patient Patient { get; set; } = null!;

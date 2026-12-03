@@ -54,66 +54,16 @@ public class MedicineAndPharmacyServiceTests
         db.Medicines.AddRange(panadol, adol, brufen);
         db.Alternatives.Add(new Alternative { AlternativeId = 1, MedicineId = 1, AltMedicineId = 2 });
 
-        // Tahrir Square user origin ~ (30.0444, 31.2357)
-        var nilePharmacy = new Provider
-        {
-            ProviderId = 1,
-            Name = "Nile Pharmacy",
-            City = "Cairo",
-            Address = "15 Tahrir Square",
-            Latitude = 30.044400m,
-            Longitude = 31.235700m,
-            IsClosed = false
-        };
-        var gardenCityPharmacy = new Provider
-        {
-            ProviderId = 2,
-            Name = "Garden City Pharmacy",
-            City = "Cairo",
-            Address = "7 Corniche El Nil",
-            Latitude = 30.037800m,
-            Longitude = 31.229400m,
-            IsClosed = false
-        };
-        var heliopolisPharmacy = new Provider
-        {
-            ProviderId = 3,
-            Name = "Heliopolis Care Pharmacy",
-            City = "Cairo",
-            Address = "25 Baghdad Street",
-            Latitude = 30.087800m,
-            Longitude = 31.326200m,
-            IsClosed = false
-        };
+        var nilePharmacy = new Provider { ProviderId = 1, Name = "Nile Pharmacy", IsClosed = false };
+        var gardenCityPharmacy = new Provider { ProviderId = 2, Name = "Garden City Pharmacy", IsClosed = false };
+        var heliopolisPharmacy = new Provider { ProviderId = 3, Name = "Heliopolis Care Pharmacy", IsClosed = true };
         db.Providers.AddRange(nilePharmacy, gardenCityPharmacy, heliopolisPharmacy);
 
-        for (int day = 1; day <= 7; day++)
-        {
-            db.OperatingHours.Add(new OperatingHours
-            {
-                ProviderId = 1,
-                DayOfWeek = day,
-                OpenTime = new TimeOnly(9, 0),
-                CloseTime = new TimeOnly(23, 0),
-                IsClosed = false
-            });
-            db.OperatingHours.Add(new OperatingHours
-            {
-                ProviderId = 2,
-                DayOfWeek = day,
-                OpenTime = day == 5 ? null : new TimeOnly(9, 0),
-                CloseTime = day == 5 ? null : new TimeOnly(23, 0),
-                IsClosed = day == 5 // Closed on Friday
-            });
-            db.OperatingHours.Add(new OperatingHours
-            {
-                ProviderId = 3,
-                DayOfWeek = day,
-                OpenTime = new TimeOnly(9, 0),
-                CloseTime = new TimeOnly(23, 0),
-                IsClosed = false
-            });
-        }
+        db.ProviderLocations.AddRange(
+            new ProviderLocation { LocationId = 1, ProviderId = 1, Latitude = 30.044400m, Longitude = 31.235700m }, // ~0 mi from Tahrir
+            new ProviderLocation { LocationId = 2, ProviderId = 2, Latitude = 30.037800m, Longitude = 31.229400m }, // ~0.6 mi from Tahrir
+            new ProviderLocation { LocationId = 3, ProviderId = 3, Latitude = 30.087800m, Longitude = 31.326200m }  // ~6.2 mi from Tahrir
+        );
 
         db.Listings.AddRange(
             new Listing { ListingId = 1, MedicineId = 1, ProviderId = 1, Price = 55m, StockQuantity = 40, IsAvailable = true },
@@ -133,16 +83,13 @@ public class MedicineAndPharmacyServiceTests
         await using var db = CreateSeededDbContext();
         var service = new MedicineService(db);
 
-        // Fewer than 3 characters => empty list
         var tooShort = await service.SuggestAsync("Pa");
         Assert.Empty(tooShort);
 
-        // Ingredient match ("Paracetamol") returns both Panadol & Adol
         var byIngredient = await service.SuggestAsync("Par");
         Assert.Equal(2, byIngredient.Count);
         Assert.All(byIngredient, item => Assert.Equal("Paracetamol", item.IngredientName));
 
-        // Brand match ("Advil")
         var byBrand = await service.SuggestAsync("Adv");
         Assert.Single(byBrand);
         Assert.Equal("Brufen", byBrand[0].Name);
@@ -166,52 +113,36 @@ public class MedicineAndPharmacyServiceTests
     }
 
     [Fact]
-    public void PharmacyEvaluator_EvaluatesOpenNowAndClosedCorrectly()
+    public void PharmacyEvaluator_EvaluatesIsClosedFlagAndClosestProviderLocation()
     {
-        var provider = new Provider
+        var openProvider = new Provider { ProviderId = 1, Name = "Nile Pharmacy", IsClosed = false };
+        var closedProvider = new Provider { ProviderId = 2, Name = "Closed Pharmacy", IsClosed = true };
+
+        Assert.True(PharmacyEvaluator.EvaluateOpenStatus(openProvider).IsOpenNow);
+        Assert.Equal("Open Now", PharmacyEvaluator.EvaluateOpenStatus(openProvider).HoursStatus);
+
+        Assert.False(PharmacyEvaluator.EvaluateOpenStatus(closedProvider).IsOpenNow);
+        Assert.Equal("Closed", PharmacyEvaluator.EvaluateOpenStatus(closedProvider).HoursStatus);
+
+        // Multi-branch provider_location selects the closest branch to user coordinates
+        var branches = new List<ProviderLocation>
         {
-            ProviderId = 2,
-            Name = "Garden City Pharmacy",
-            IsClosed = false,
-            OperatingHours = new List<OperatingHours>
-            {
-                new() { DayOfWeek = 1, OpenTime = new TimeOnly(9, 0), CloseTime = new TimeOnly(23, 0), IsClosed = false },
-                new() { DayOfWeek = 5, OpenTime = null, CloseTime = null, IsClosed = true }
-            }
+            new() { LocationId = 10, ProviderId = 1, Latitude = 30.087800m, Longitude = 31.326200m }, // far (~6.2 mi)
+            new() { LocationId = 11, ProviderId = 1, Latitude = 30.044500m, Longitude = 31.235800m }  // close (~0.01 mi)
         };
 
-        // Monday 14:00 => Open Now
-        var mondayAfternoon = new DateTime(2026, 11, 30, 14, 0, 0);
-        var openRes = PharmacyEvaluator.EvaluateOpenStatusAtLocalTime(provider, mondayAfternoon);
-        Assert.True(openRes.IsOpenNow);
-        Assert.Equal("Open Now", openRes.HoursStatus);
-
-        // Monday 23:30 => Closed
-        var mondayLate = new DateTime(2026, 11, 30, 23, 30, 0);
-        var lateRes = PharmacyEvaluator.EvaluateOpenStatusAtLocalTime(provider, mondayLate);
-        Assert.False(lateRes.IsOpenNow);
-        Assert.Equal("Closed", lateRes.HoursStatus);
-
-        // Friday (day_of_week = 5) => Closed today
-        var fridayAfternoon = new DateTime(2026, 12, 4, 14, 0, 0);
-        var fridayRes = PharmacyEvaluator.EvaluateOpenStatusAtLocalTime(provider, fridayAfternoon);
-        Assert.False(fridayRes.IsOpenNow);
-        Assert.Equal("Closed today", fridayRes.TodayHours);
+        var closest = PharmacyEvaluator.CalculateClosestProviderLocation(30.044400m, 31.235700m, branches);
+        Assert.Equal(30.044500m, closest.Latitude);
+        Assert.NotNull(closest.Distance);
+        Assert.True(closest.Distance!.DistanceMiles < 0.1m);
     }
 
     [Fact]
     public async Task SearchByMedicineAsync_SortsClosestToFurthest_AndSupportsHideClosed()
     {
         await using var db = CreateSeededDbContext();
-
-        // Mark Heliopolis Pharmacy globally closed so HideClosed behavior is deterministic regardless of wall clock time
-        var heliopolis = await db.Providers.FindAsync(3);
-        heliopolis!.IsClosed = true;
-        await db.SaveChangesAsync();
-
         var service = new PharmacyService(db);
 
-        // User standing at Tahrir Square (30.0444, 31.2357)
         var allResults = await service.SearchByMedicineAsync(new PharmacyByMedicineRequest(
             MedicineId: 1,
             Latitude: 30.044400m,
@@ -221,14 +152,12 @@ public class MedicineAndPharmacyServiceTests
         ));
 
         Assert.Equal(3, allResults.Count);
-        // Nile Pharmacy is at exact origin (0 mi), Garden City (~0.6 mi), Heliopolis (~6.2 mi)
         Assert.Equal("Nile Pharmacy", allResults[0].PharmacyName);
         Assert.Equal("Garden City Pharmacy", allResults[1].PharmacyName);
         Assert.Equal("Heliopolis Care Pharmacy", allResults[2].PharmacyName);
         Assert.False(allResults[2].IsOpenNow);
         Assert.Equal("Closed", allResults[2].HoursStatus);
 
-        // When HideClosed = true, Heliopolis is excluded
         var openOnly = await service.SearchByMedicineAsync(new PharmacyByMedicineRequest(
             MedicineId: 1,
             Latitude: 30.044400m,

@@ -9,6 +9,12 @@ public record DistanceMetrics(
     int EstimatedWalkMinutes
 );
 
+public record ClosestLocationResult(
+    decimal? Latitude,
+    decimal? Longitude,
+    DistanceMetrics? Distance
+);
+
 public record OpenStatusResult(
     bool IsOpenNow,
     string HoursStatus,
@@ -22,7 +28,8 @@ public record FreshnessResult(
 );
 
 /// <summary>
-/// Pure calculation helpers for Haversine distance and local operating hours evaluation.
+/// Pure calculation helpers for Haversine distance across provider_location rows,
+/// provider open status (PROVIDER.is_closed), and stock freshness.
 /// </summary>
 public static class PharmacyEvaluator
 {
@@ -53,7 +60,6 @@ public static class PharmacyEvaluator
         var km = EarthRadiusKm * c;
         var miles = km / KmPerMile;
 
-        // Urban driving ~32 km/h (~20 mph), walking ~4.8 km/h (~3 mph)
         var driveMinutes = Math.Max(1, (int)Math.Ceiling((km / 32.0) * 60.0));
         var walkMinutes = Math.Max(1, (int)Math.Ceiling((km / 4.8) * 60.0));
 
@@ -65,58 +71,57 @@ public static class PharmacyEvaluator
         );
     }
 
+    public static ClosestLocationResult CalculateClosestProviderLocation(
+        decimal? originLat,
+        decimal? originLng,
+        IEnumerable<ProviderLocation> locations)
+    {
+        var validLocations = locations
+            .Where(l => l.Latitude.HasValue && l.Longitude.HasValue)
+            .ToList();
+
+        if (validLocations.Count == 0)
+            return new ClosestLocationResult(null, null, null);
+
+        if (!originLat.HasValue || !originLng.HasValue)
+        {
+            var first = validLocations[0];
+            return new ClosestLocationResult(first.Latitude, first.Longitude, null);
+        }
+
+        ClosestLocationResult? best = null;
+        foreach (var loc in validLocations)
+        {
+            var metrics = CalculateDistance(originLat, originLng, loc.Latitude, loc.Longitude);
+            if (metrics is null) continue;
+
+            if (best is null || best.Distance is null || metrics.DistanceMiles < best.Distance.DistanceMiles)
+            {
+                best = new ClosestLocationResult(loc.Latitude, loc.Longitude, metrics);
+            }
+        }
+
+        return best ?? new ClosestLocationResult(validLocations[0].Latitude, validLocations[0].Longitude, null);
+    }
+
     public static OpenStatusResult EvaluateOpenStatus(
         Provider provider,
-        DateTime utcNow,
-        int? utcOffsetMinutes)
+        DateTime? _utcNow = null,
+        int? _utcOffsetMinutes = null)
     {
-        var localNow = utcOffsetMinutes.HasValue
-            ? utcNow.AddMinutes(utcOffsetMinutes.Value)
-            : DateTime.SpecifyKind(utcNow, DateTimeKind.Utc).ToLocalTime();
+        if (provider.IsClosed == true)
+            return new OpenStatusResult(false, "Closed", "Closed");
 
-        return EvaluateOpenStatusAtLocalTime(provider, localNow);
+        return new OpenStatusResult(true, "Open Now", "Open");
     }
 
-    public static OpenStatusResult EvaluateOpenStatusAtLocalTime(Provider provider, DateTime localNow)
-    {
-        if (provider.IsClosed)
-            return new OpenStatusResult(false, "Closed", "Temporarily closed");
-
-        // Map .NET DayOfWeek (Sun=0..Sat=6) to schema day_of_week (Mon=1..Fri=5..Sun=7)
-        var isoDayOfWeek = localNow.DayOfWeek == DayOfWeek.Sunday ? 7 : (int)localNow.DayOfWeek;
-        var todaySchedule = provider.OperatingHours.FirstOrDefault(h => h.DayOfWeek == isoDayOfWeek);
-
-        if (todaySchedule is null)
-            return new OpenStatusResult(false, "Closed", "Hours unavailable");
-
-        if (todaySchedule.IsClosed || !todaySchedule.OpenTime.HasValue || !todaySchedule.CloseTime.HasValue)
-            return new OpenStatusResult(false, "Closed", "Closed today");
-
-        var open = todaySchedule.OpenTime.Value;
-        var close = todaySchedule.CloseTime.Value;
-        var nowTime = TimeOnly.FromDateTime(localNow);
-
-        bool isOpen = close >= open
-            ? nowTime >= open && nowTime < close
-            : nowTime >= open || nowTime < close; // handles overnight hours
-
-        var formattedHours = $"{open:HH:mm} - {close:HH:mm}";
-        return new OpenStatusResult(isOpen, isOpen ? "Open Now" : "Closed", formattedHours);
-    }
-
-    private static double DegreesToRadians(double deg) => deg * (Math.PI / 180.0);
-
-    /// <summary>
-    /// Evaluates listing data freshness against SystemArchitecture.pdf (&gt;24h Unverified)
-    /// and UIUX.pdf (&gt;7 days May be outdated).
-    /// </summary>
     public static FreshnessResult EvaluateFreshness(
         IEnumerable<StockHistory> stockHistories,
         DateTime utcNow)
     {
         var lastObservedAt = stockHistories
             .OrderByDescending(s => s.RecordedAt)
-            .Select(s => (DateTime?)s.RecordedAt)
+            .Select(s => s.RecordedAt)
             .FirstOrDefault();
 
         if (!lastObservedAt.HasValue)
@@ -130,4 +135,6 @@ public static class PharmacyEvaluator
 
         return new FreshnessResult(lastObservedAt, false, "Verified");
     }
+
+    private static double DegreesToRadians(double deg) => deg * (Math.PI / 180.0);
 }

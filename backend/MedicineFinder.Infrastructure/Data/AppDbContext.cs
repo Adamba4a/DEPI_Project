@@ -10,7 +10,7 @@ public class AppDbContext : DbContext
     public DbSet<ActiveIngredient> ActiveIngredients => Set<ActiveIngredient>();
     public DbSet<Medicine> Medicines => Set<Medicine>();
     public DbSet<Provider> Providers => Set<Provider>();
-    public DbSet<OperatingHours> OperatingHours => Set<OperatingHours>();
+    public DbSet<ProviderLocation> ProviderLocations => Set<ProviderLocation>();
     public DbSet<Patient> Patients => Set<Patient>();
     public DbSet<Alternative> Alternatives => Set<Alternative>();
     public DbSet<ShortagePrediction> ShortagePredictions => Set<ShortagePrediction>();
@@ -32,7 +32,6 @@ public class AppDbContext : DbContext
             e.HasKey(x => x.IngredientId);
             e.Property(x => x.IngredientId).HasColumnName("ingredient_id");
             e.Property(x => x.Name).HasColumnName("ingredient_name").HasMaxLength(255);
-            e.HasIndex(x => x.Name).IsUnique();
         });
 
         modelBuilder.Entity<Medicine>(e =>
@@ -55,25 +54,18 @@ public class AppDbContext : DbContext
             e.HasKey(x => x.ProviderId);
             e.Property(x => x.ProviderId).HasColumnName("provider_id");
             e.Property(x => x.Name).HasColumnName("name").HasMaxLength(255);
-            e.Property(x => x.City).HasColumnName("city").HasMaxLength(100);
-            e.Property(x => x.Address).HasColumnName("address").HasMaxLength(500);
-            e.Property(x => x.Latitude).HasColumnName("latitude").HasPrecision(9, 6);
-            e.Property(x => x.Longitude).HasColumnName("longitude").HasPrecision(9, 6);
-            e.Property(x => x.IsClosed).HasColumnName("is_closed").HasDefaultValue(false);
+            e.Property(x => x.IsClosed).HasColumnName("is_closed");
         });
 
-        modelBuilder.Entity<OperatingHours>(e =>
+        modelBuilder.Entity<ProviderLocation>(e =>
         {
-            e.ToTable("PROVIDER_WORKING_HOURS");
-            e.HasKey(x => x.HoursId);
-            e.Property(x => x.HoursId).HasColumnName("working_hours_id");
+            e.ToTable("provider_location");
+            e.HasKey(x => x.LocationId);
+            e.Property(x => x.LocationId).HasColumnName("location_id");
             e.Property(x => x.ProviderId).HasColumnName("provider_id");
-            e.Property(x => x.DayOfWeek).HasColumnName("day_of_week");
-            e.Property(x => x.OpenTime).HasColumnName("open_time");
-            e.Property(x => x.CloseTime).HasColumnName("close_time");
-            e.Property(x => x.IsClosed).HasColumnName("is_closed").HasDefaultValue(false);
-            e.HasIndex(x => new { x.ProviderId, x.DayOfWeek }).IsUnique();
-            e.HasOne(x => x.Provider).WithMany(x => x.OperatingHours).HasForeignKey(x => x.ProviderId);
+            e.Property(x => x.Latitude).HasColumnName("latitude").HasPrecision(9, 6);
+            e.Property(x => x.Longitude).HasColumnName("longitude").HasPrecision(9, 6);
+            e.HasOne(x => x.Provider).WithMany(x => x.Locations).HasForeignKey(x => x.ProviderId);
         });
 
         modelBuilder.Entity<Patient>(e =>
@@ -96,7 +88,6 @@ public class AppDbContext : DbContext
             e.Property(x => x.AlternativeId).HasColumnName("alternative_id");
             e.Property(x => x.MedicineId).HasColumnName("medicine_id");
             e.Property(x => x.AltMedicineId).HasColumnName("alt_medicine_id");
-            e.HasIndex(x => new { x.MedicineId, x.AltMedicineId }).IsUnique();
             e.HasOne(x => x.Medicine).WithMany(x => x.AlternativesAsSource)
                 .HasForeignKey(x => x.MedicineId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne(x => x.AltMedicine).WithMany()
@@ -122,7 +113,7 @@ public class AppDbContext : DbContext
             e.Property(x => x.ListingId).HasColumnName("listing_id");
             e.Property(x => x.MedicineId).HasColumnName("medicine_id");
             e.Property(x => x.ProviderId).HasColumnName("provider_id");
-            e.Property(x => x.Price).HasColumnName("price").HasPrecision(10, 2);
+            e.Property(x => x.Price).HasColumnName("Price").HasPrecision(10, 2);
             e.Property(x => x.StockQuantity).HasColumnName("stock_quantity").HasDefaultValue(0);
             e.Property(x => x.IsAvailable).HasColumnName("is_available").HasDefaultValue(true);
             e.HasOne(x => x.Medicine).WithMany(x => x.Listings).HasForeignKey(x => x.MedicineId);

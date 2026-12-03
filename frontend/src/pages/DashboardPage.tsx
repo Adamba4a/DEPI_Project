@@ -2,15 +2,20 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { MedicineSearchBar } from '@/components/medicine/MedicineSearchBar';
 import { useAuth } from '@/context/AuthContext';
-import { shortagesApi } from '@/lib/api';
-import type { ShortageAlert } from '@/types';
+import { LOCATION_PRESETS, useUserLocation } from '@/hooks/useUserLocation';
+import { pharmaciesApi, shortagesApi } from '@/lib/api';
+import type { PharmacyItem, ShortageAlert } from '@/types';
 
 const QUICK_SEARCHES = ['Panadol', 'Paracetamol', 'Brufen', 'Ibuprofen', 'Amoclan', 'Glucophage'] as const;
 
 export function DashboardPage() {
   const { user, isAuthenticated } = useAuth();
   const navigate = useNavigate();
+  const { location, permissionStatus, locationError, requestGpsLocation, selectPreset } = useUserLocation();
+
   const [shortages, setShortages] = useState<ShortageAlert[]>([]);
+  const [closestPharmacies, setClosestPharmacies] = useState<PharmacyItem[]>([]);
+  const [loadingPharmacies, setLoadingPharmacies] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
@@ -27,6 +32,30 @@ export function DashboardPage() {
     };
   }, []);
 
+  useEffect(() => {
+    let cancelled = false;
+    setLoadingPharmacies(true);
+    pharmaciesApi
+      .search({
+        latitude: location?.latitude,
+        longitude: location?.longitude,
+        page: 1,
+        pageSize: 6,
+      })
+      .then((res) => {
+        if (!cancelled) setClosestPharmacies(res.items);
+      })
+      .catch(() => {
+        if (!cancelled) setClosestPharmacies([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingPharmacies(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [location?.latitude, location?.longitude]);
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
       <section className="card">
@@ -36,7 +65,7 @@ export function DashboardPage() {
             : 'Find Your Medicine Nearby'}
         </h1>
         <p className="field-hint" style={{ fontSize: '1.05rem', marginBottom: '1.25rem' }}>
-          Search by proprietary brand name or active pharmaceutical ingredient to compare prices, check open hours,
+          Search by proprietary brand name or active pharmaceutical ingredient to compare prices, check open pharmacies,
           reserve stock, and discover safe alternatives.
         </p>
 
@@ -59,6 +88,93 @@ export function DashboardPage() {
             ))}
           </div>
         </div>
+      </section>
+
+      <section className="card" aria-labelledby="closest-pharmacies-heading">
+        <div className="controls-row" style={{ marginBottom: '0.75rem' }}>
+          <div>
+            <h2 id="closest-pharmacies-heading" style={{ marginBottom: '0.2rem' }}>
+              Closest Pharmacies to You
+            </h2>
+            <p className="field-hint" style={{ margin: 0 }}>
+              Using <strong>{location?.label ?? 'your location'}</strong>
+              {location ? ` (${location.latitude.toFixed(4)}, ${location.longitude.toFixed(4)})` : ''}.
+            </p>
+          </div>
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem', alignItems: 'center' }}>
+            <button type="button" className="btn btn-primary" onClick={requestGpsLocation}>
+              {permissionStatus === 'requesting' ? 'Capturing GPS...' : 'Capture My GPS Location'}
+            </button>
+
+            <select
+              aria-label="Fallback area"
+              className="input-control"
+              style={{ width: 'auto' }}
+              value={
+                Object.entries(LOCATION_PRESETS).find(
+                  ([, v]) =>
+                    v.latitude === location?.latitude && v.longitude === location?.longitude
+                )?.[0] ?? ''
+              }
+              onChange={(e) => {
+                if (e.target.value && e.target.value in LOCATION_PRESETS) {
+                  selectPreset(e.target.value as keyof typeof LOCATION_PRESETS);
+                }
+              }}
+            >
+              <option value="">Custom GPS</option>
+              {Object.entries(LOCATION_PRESETS).map(([key, preset]) => (
+                <option key={key} value={key}>
+                  {preset.label}
+                </option>
+              ))}
+            </select>
+
+            <Link to="/pharmacies" className="btn btn-outline">
+              View All &amp; Map
+            </Link>
+          </div>
+        </div>
+
+        {locationError && (
+          <p className="field-hint" style={{ color: 'var(--color-stale)', marginBottom: '0.75rem' }}>
+            {locationError}
+          </p>
+        )}
+
+        {loadingPharmacies ? (
+          <p className="field-hint" style={{ margin: 0 }}>
+            Finding closest pharmacies...
+          </p>
+        ) : closestPharmacies.length === 0 ? (
+          <p className="field-hint" style={{ margin: 0 }}>
+            No pharmacies found in the database yet.
+          </p>
+        ) : (
+          <div className="results-grid">
+            {closestPharmacies.map((p, index) => (
+              <article
+                key={p.providerId}
+                className={`surface-blue${!p.isOpenNow ? ' pharmacy-closed-card' : ''}`}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '0.5rem' }}>
+                  <strong>
+                    #{index + 1} · {p.name}
+                  </strong>
+                  <span className={`status-badge ${p.isOpenNow ? 'status-available' : 'status-unavailable'}`}>
+                    {p.isOpenNow ? '✓ Open Now' : '✗ Closed'}
+                  </span>
+                </div>
+                <p className="field-hint" style={{ margin: '0.4rem 0 0' }}>
+                  {p.distanceMiles !== null
+                    ? `${p.distanceMiles} mi (${p.distanceKm} km) · ~${p.estimatedDriveMinutes} min drive`
+                    : 'Coordinates pending in provider_location'}
+                </p>
+              </article>
+            ))}
+          </div>
+        )}
       </section>
 
       {shortages.length > 0 && (
@@ -92,52 +208,6 @@ export function DashboardPage() {
           </div>
         </section>
       )}
-
-      <div className="dashboard-grid">
-        <section className="card">
-          <h2>Browse Pharmacies Near You</h2>
-          <p className="field-hint">
-            View pharmacies sorted from closest to furthest with real-time &ldquo;Open Now&rdquo; and &ldquo;Closed&rdquo;
-            badges.
-          </p>
-          <Link to="/pharmacies" className="btn btn-primary">
-            Explore Nearby Pharmacies
-          </Link>
-        </section>
-
-        <section className="card">
-          <h2>{isAuthenticated ? 'Your Active Session' : 'Patient Account'}</h2>
-          {isAuthenticated ? (
-            <>
-              <p className="field-hint">
-                Signed in as <strong>{user?.username}</strong>. Access your reservations, waitlists, or encrypted profile.
-              </p>
-              <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-                <Link to="/reservations" className="btn btn-primary">
-                  My Reservations
-                </Link>
-                <Link to="/profile" className="btn btn-outline">
-                  Patient Profile
-                </Link>
-              </div>
-            </>
-          ) : (
-            <>
-              <p className="field-hint">
-                Sign in or create an account to reserve medicines, join waitlists, and submit pharmacy reports.
-              </p>
-              <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-                <Link to="/login" className="btn btn-primary">
-                  Log In
-                </Link>
-                <Link to="/register" className="btn btn-outline">
-                  Create Account
-                </Link>
-              </div>
-            </>
-          )}
-        </section>
-      </div>
     </div>
   );
 }

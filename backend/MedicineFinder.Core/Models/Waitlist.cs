@@ -7,7 +7,7 @@ public class Waitlist
     public int MedicineId { get; set; }
     public int LocationId { get; set; }
     public decimal? MaxRadiusMiles { get; set; }
-    public DateTime CreatedAt { get; set; }
+    public DateTime? CreatedAt { get; set; }
 
     // Navigation
     public Patient Patient { get; set; } = null!;

@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using MedicineFinder.Core.DTOs.Medicine;
 using MedicineFinder.Core.Interfaces;
@@ -9,8 +10,29 @@ namespace MedicineFinder.API.Controllers;
 public class MedicinesController : ControllerBase
 {
     private readonly IMedicineService _medicines;
+    private readonly ILocationService _locations;
 
-    public MedicinesController(IMedicineService medicines) => _medicines = medicines;
+    public MedicinesController(IMedicineService medicines, ILocationService locations)
+    {
+        _medicines = medicines;
+        _locations = locations;
+    }
+
+    private async Task<(decimal? Lat, decimal? Lng)> ResolveUserCoordinatesAsync(decimal? lat, decimal? lng)
+    {
+        if (lat.HasValue && lng.HasValue)
+            return (lat, lng);
+
+        var idClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (int.TryParse(idClaim, out var patientId))
+        {
+            var saved = (await _locations.GetByPatientAsync(patientId)).FirstOrDefault();
+            if (saved is not null)
+                return (saved.Latitude, saved.Longitude);
+        }
+
+        return (lat, lng);
+    }
 
     /// <summary>Search medicines by name, brand, active ingredient, or filters.</summary>
     [HttpGet]
@@ -30,7 +52,7 @@ public class MedicinesController : ControllerBase
         return Ok(suggestions);
     }
 
-    /// <summary>Get full medicine details including verified alternatives and pharmacy listings sorted by distance/price.</summary>
+    /// <summary>Get full medicine details including verified alternatives and pharmacy listings sorted closest-first.</summary>
     [HttpGet("{id:int}")]
     public async Task<IActionResult> GetById(
         int id,
@@ -41,7 +63,8 @@ public class MedicinesController : ControllerBase
         [FromQuery] string sortBy = "distance",
         [FromQuery] decimal? radiusMiles = null)
     {
-        var result = await _medicines.GetByIdAsync(id, latitude, longitude, utcOffsetMinutes, hideClosed, sortBy, radiusMiles);
+        var (lat, lng) = await ResolveUserCoordinatesAsync(latitude, longitude);
+        var result = await _medicines.GetByIdAsync(id, lat, lng, utcOffsetMinutes, hideClosed, sortBy, radiusMiles);
         return result is null ? NotFound(new { error = "Medicine not found." }) : Ok(result);
     }
 
@@ -53,7 +76,8 @@ public class MedicinesController : ControllerBase
         [FromQuery] decimal? longitude = null,
         [FromQuery] decimal? radiusMiles = null)
     {
-        var result = await _medicines.GetAlternativesAsync(id, latitude, longitude, radiusMiles);
+        var (lat, lng) = await ResolveUserCoordinatesAsync(latitude, longitude);
+        var result = await _medicines.GetAlternativesAsync(id, lat, lng, radiusMiles);
         return Ok(result);
     }
 }

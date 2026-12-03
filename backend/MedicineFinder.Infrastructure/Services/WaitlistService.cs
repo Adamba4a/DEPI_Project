@@ -19,6 +19,8 @@ public class WaitlistService : IWaitlistService
             .FirstOrDefaultAsync(m => m.MedicineId == request.MedicineId)
             ?? throw new KeyNotFoundException("Medicine not found.");
 
+        var medicineName = medicine.Name ?? string.Empty;
+
         UserLocation location;
         if (request.LocationId.HasValue)
         {
@@ -56,16 +58,16 @@ public class WaitlistService : IWaitlistService
             existing.MaxRadiusMiles = request.MaxRadiusMiles ?? existing.MaxRadiusMiles ?? 5m;
             await _db.SaveChangesAsync();
 
-            var existingMatches = await FindMatchesForEntryAsync(existing, medicine.Name, location);
+            var existingMatches = await FindMatchesForEntryAsync(existing, medicineName, location);
             return new WaitlistDto(
                 existing.WaitlistId,
                 existing.MedicineId,
-                medicine.Name,
+                medicineName,
                 existing.LocationId,
                 location.Latitude,
                 location.Longitude,
                 existing.MaxRadiusMiles,
-                existing.CreatedAt,
+                existing.CreatedAt ?? DateTime.UtcNow,
                 existingMatches
             );
         }
@@ -82,16 +84,16 @@ public class WaitlistService : IWaitlistService
         _db.Waitlists.Add(waitlist);
         await _db.SaveChangesAsync();
 
-        var matches = await FindMatchesForEntryAsync(waitlist, medicine.Name, location);
+        var matches = await FindMatchesForEntryAsync(waitlist, medicineName, location);
         return new WaitlistDto(
             waitlist.WaitlistId,
             waitlist.MedicineId,
-            medicine.Name,
+            medicineName,
             waitlist.LocationId,
             location.Latitude,
             location.Longitude,
             waitlist.MaxRadiusMiles,
-            waitlist.CreatedAt,
+            waitlist.CreatedAt ?? DateTime.UtcNow,
             matches
         );
     }
@@ -109,16 +111,17 @@ public class WaitlistService : IWaitlistService
         var result = new List<WaitlistDto>(entries.Count);
         foreach (var entry in entries)
         {
-            var matches = await FindMatchesForEntryAsync(entry, entry.Medicine.Name, entry.Location);
+            var medName = entry.Medicine.Name ?? string.Empty;
+            var matches = await FindMatchesForEntryAsync(entry, medName, entry.Location);
             result.Add(new WaitlistDto(
                 entry.WaitlistId,
                 entry.MedicineId,
-                entry.Medicine.Name,
+                medName,
                 entry.LocationId,
                 entry.Location.Latitude,
                 entry.Location.Longitude,
                 entry.MaxRadiusMiles,
-                entry.CreatedAt,
+                entry.CreatedAt ?? DateTime.UtcNow,
                 matches
             ));
         }
@@ -150,20 +153,21 @@ public class WaitlistService : IWaitlistService
         var notifications = new List<WaitlistNotificationDto>();
         foreach (var entry in entries)
         {
-            var matches = await FindMatchesForEntryAsync(entry, entry.Medicine.Name, entry.Location);
+            var medName = entry.Medicine.Name ?? string.Empty;
+            var matches = await FindMatchesForEntryAsync(entry, medName, entry.Location);
             foreach (var match in matches)
             {
                 notifications.Add(new WaitlistNotificationDto(
                     NotificationId: $"wl-{entry.WaitlistId}-lst-{match.ListingId}",
                     WaitlistId: entry.WaitlistId,
                     MedicineId: entry.MedicineId,
-                    MedicineName: entry.Medicine.Name,
+                    MedicineName: medName,
                     ListingId: match.ListingId,
                     ProviderId: match.ProviderId,
                     PharmacyName: match.PharmacyName,
                     Price: match.Price,
                     DistanceMiles: match.DistanceMiles ?? 0m,
-                    Message: $"{entry.Medicine.Name} is now in stock at {match.PharmacyName} ({match.DistanceMiles} mi away) for EGP {match.Price:F2}.",
+                    Message: $"{medName} is now in stock at {match.PharmacyName} ({match.DistanceMiles} mi away) for EGP {match.Price:F2}.",
                     ReservationDeepLink: match.ReservationDeepLink,
                     TriggeredAt: DateTime.UtcNow
                 ));
@@ -186,7 +190,7 @@ public class WaitlistService : IWaitlistService
         int totalMatches = 0;
         foreach (var entry in entries)
         {
-            var matches = await FindMatchesForEntryAsync(entry, entry.Medicine.Name, entry.Location);
+            var matches = await FindMatchesForEntryAsync(entry, entry.Medicine.Name ?? string.Empty, entry.Location);
             totalMatches += matches.Count;
         }
         return totalMatches;
@@ -199,8 +203,8 @@ public class WaitlistService : IWaitlistService
     {
         var listings = await _db.Listings
             .AsNoTracking()
-            .Where(l => l.MedicineId == entry.MedicineId && l.IsAvailable && l.StockQuantity > 0)
-            .Include(l => l.Provider).ThenInclude(p => p.OperatingHours)
+            .Where(l => l.MedicineId == entry.MedicineId && (l.IsAvailable ?? true) && l.StockQuantity > 0)
+            .Include(l => l.Provider).ThenInclude(p => p.Locations)
             .ToListAsync();
 
         var utcNow = DateTime.UtcNow;
@@ -208,17 +212,16 @@ public class WaitlistService : IWaitlistService
         return listings
             .Select(l =>
             {
-                var distance = PharmacyEvaluator.CalculateDistance(
+                var locResult = PharmacyEvaluator.CalculateClosestProviderLocation(
                     location.Latitude,
                     location.Longitude,
-                    l.Provider.Latitude,
-                    l.Provider.Longitude
+                    l.Provider.Locations
                 );
                 var openStatus = PharmacyEvaluator.EvaluateOpenStatus(l.Provider, utcNow, null);
                 return new
                 {
                     Listing = l,
-                    DistanceMiles = distance?.DistanceMiles,
+                    DistanceMiles = locResult.Distance?.DistanceMiles,
                     openStatus.IsOpenNow
                 };
             })
@@ -232,7 +235,7 @@ public class WaitlistService : IWaitlistService
                 medicineName,
                 x.Listing.ProviderId,
                 x.Listing.Provider.Name,
-                x.Listing.Provider.Address,
+                null,
                 x.Listing.Price,
                 x.DistanceMiles,
                 x.IsOpenNow,

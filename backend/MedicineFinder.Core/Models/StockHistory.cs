@@ -6,7 +6,7 @@ public class StockHistory
     public int ListingId { get; set; }
     public int Quantity { get; set; }
     public string? ChangeType { get; set; }
-    public DateTime RecordedAt { get; set; }
+    public DateTime? RecordedAt { get; set; }
 
     // Navigation
     public Listing Listing { get; set; } = null!;

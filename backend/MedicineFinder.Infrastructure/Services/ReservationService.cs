@@ -20,7 +20,7 @@ public class ReservationService : IReservationService
             .FirstOrDefaultAsync(l => l.ListingId == request.ListingId)
             ?? throw new KeyNotFoundException("Listing not found.");
 
-        if (!listing.IsAvailable || listing.StockQuantity <= 0)
+        if (!(listing.IsAvailable ?? true) || listing.StockQuantity <= 0)
             throw new InvalidOperationException("This medicine listing is currently out of stock.");
 
         listing.StockQuantity -= 1;
@@ -55,12 +55,12 @@ public class ReservationService : IReservationService
             listing.ListingId,
             listing.MedicineId,
             listing.ProviderId,
-            listing.Medicine.Name,
+            listing.Medicine.Name ?? string.Empty,
             listing.Provider.Name,
-            listing.Provider.Address,
+            null,
             listing.Price,
             reservation.Status,
-            reservation.ReservedAt
+            reservation.ReservedAt ?? now
         );
     }
 
@@ -77,12 +77,12 @@ public class ReservationService : IReservationService
                 r.ListingId,
                 r.Listing.MedicineId,
                 r.Listing.ProviderId,
-                r.Listing.Medicine.Name,
+                r.Listing.Medicine.Name ?? string.Empty,
                 r.Listing.Provider.Name,
-                r.Listing.Provider.Address,
+                null,
                 r.Listing.Price,
                 r.Status,
-                r.ReservedAt
+                r.ReservedAt ?? DateTime.UtcNow
             ))
             .ToListAsync();
     }

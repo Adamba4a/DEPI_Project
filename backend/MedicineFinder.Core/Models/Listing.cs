@@ -7,7 +7,7 @@ public class Listing
     public decimal Price { get; set; }
     public int ProviderId { get; set; }
     public int StockQuantity { get; set; }
-    public bool IsAvailable { get; set; } = true;
+    public bool? IsAvailable { get; set; } = true;
 
     // Navigation
     public Medicine Medicine { get; set; } = null!;

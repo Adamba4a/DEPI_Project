@@ -15,6 +15,7 @@ public class MedicineService : IMedicineService
     public async Task<(List<MedicineDto> Items, int TotalCount)> SearchAsync(MedicineSearchRequest request)
     {
         var query = _db.Medicines
+            .AsNoTracking()
             .Include(m => m.Ingredient)
             .Include(m => m.Listings)
             .AsQueryable();
@@ -23,9 +24,9 @@ public class MedicineService : IMedicineService
         {
             var q = request.Query.Trim().ToLower();
             query = query.Where(m =>
-                m.Name.ToLower().Contains(q) ||
+                (m.Name != null && m.Name.ToLower().Contains(q)) ||
                 (m.BrandName != null && m.BrandName.ToLower().Contains(q)) ||
-                (m.Ingredient != null && m.Ingredient.Name.ToLower().Contains(q))
+                (m.Ingredient != null && m.Ingredient.Name != null && m.Ingredient.Name.ToLower().Contains(q))
             );
         }
 
@@ -43,17 +44,17 @@ public class MedicineService : IMedicineService
             .Take(request.PageSize)
             .Select(m => new MedicineDto(
                 m.MedicineId,
-                m.Name,
+                m.Name ?? string.Empty,
                 m.BrandName,
                 m.DosageStrength,
                 m.Route,
                 m.DosageForm,
                 m.Ingredient != null ? m.Ingredient.Name : null,
                 m.Listings
-                    .Where(l => l.IsAvailable && l.StockQuantity > 0)
+                    .Where(l => (l.IsAvailable ?? true) && l.StockQuantity > 0)
                     .Select(l => (decimal?)l.Price)
                     .Min(),
-                m.Listings.Count(l => l.IsAvailable && l.StockQuantity > 0)
+                m.Listings.Count(l => (l.IsAvailable ?? true) && l.StockQuantity > 0)
             ))
             .ToListAsync();
 
@@ -77,9 +78,9 @@ public class MedicineService : IMedicineService
             .Include(m => m.Ingredient)
             .Include(m => m.Listings)
             .Where(m =>
-                m.Name.ToLower().Contains(q) ||
+                (m.Name != null && m.Name.ToLower().Contains(q)) ||
                 (m.BrandName != null && m.BrandName.ToLower().Contains(q)) ||
-                (m.Ingredient != null && m.Ingredient.Name.ToLower().Contains(q))
+                (m.Ingredient != null && m.Ingredient.Name != null && m.Ingredient.Name.ToLower().Contains(q))
             )
             .OrderBy(m => m.Name)
             .Take(clampedLimit)
@@ -87,19 +88,20 @@ public class MedicineService : IMedicineService
 
         return matches.Select(m =>
         {
-            var matchType = m.Name.Contains(trimmed, StringComparison.OrdinalIgnoreCase)
+            var medName = m.Name ?? string.Empty;
+            var matchType = medName.Contains(trimmed, StringComparison.OrdinalIgnoreCase)
                 ? "Name"
                 : m.BrandName != null && m.BrandName.Contains(trimmed, StringComparison.OrdinalIgnoreCase)
                     ? "Brand"
                     : "Ingredient";
 
             var availableListings = m.Listings
-                .Where(l => l.IsAvailable && l.StockQuantity > 0)
+                .Where(l => (l.IsAvailable ?? true) && l.StockQuantity > 0)
                 .ToList();
 
             return new MedicineSuggestionDto(
                 m.MedicineId,
-                m.Name,
+                medName,
                 m.BrandName,
                 m.Ingredient?.Name,
                 m.DosageStrength,
@@ -123,7 +125,7 @@ public class MedicineService : IMedicineService
         var m = await _db.Medicines
             .AsNoTracking()
             .Include(x => x.Ingredient)
-            .Include(x => x.Listings).ThenInclude(l => l.Provider).ThenInclude(p => p.OperatingHours)
+            .Include(x => x.Listings).ThenInclude(l => l.Provider).ThenInclude(p => p.Locations)
             .Include(x => x.Listings).ThenInclude(l => l.StockHistories)
             .FirstOrDefaultAsync(x => x.MedicineId == medicineId);
 
@@ -136,11 +138,10 @@ public class MedicineService : IMedicineService
             {
                 var openStatus = PharmacyEvaluator.EvaluateOpenStatus(l.Provider, utcNow, utcOffsetMinutes);
                 var freshness = PharmacyEvaluator.EvaluateFreshness(l.StockHistories, utcNow);
-                var distance = PharmacyEvaluator.CalculateDistance(
+                var locResult = PharmacyEvaluator.CalculateClosestProviderLocation(
                     latitude,
                     longitude,
-                    l.Provider.Latitude,
-                    l.Provider.Longitude
+                    l.Provider.Locations
                 );
 
                 return new ListingDto(
@@ -150,19 +151,19 @@ public class MedicineService : IMedicineService
                     new ProviderSummaryDto(
                         l.Provider.ProviderId,
                         l.Provider.Name,
-                        l.Provider.City,
-                        l.Provider.Address,
-                        l.Provider.Latitude,
-                        l.Provider.Longitude,
+                        null,
+                        null,
+                        locResult.Latitude,
+                        locResult.Longitude,
                         openStatus.IsOpenNow,
                         openStatus.HoursStatus,
                         openStatus.TodayHours,
-                        distance?.DistanceMiles,
-                        distance?.DistanceKm,
-                        distance?.EstimatedDriveMinutes,
-                        distance?.EstimatedWalkMinutes
+                        locResult.Distance?.DistanceMiles,
+                        locResult.Distance?.DistanceKm,
+                        locResult.Distance?.EstimatedDriveMinutes,
+                        locResult.Distance?.EstimatedWalkMinutes
                     ),
-                    l.IsAvailable && l.StockQuantity > 0,
+                    (l.IsAvailable ?? true) && l.StockQuantity > 0,
                     freshness.LastObservedAt,
                     freshness.IsStale,
                     freshness.FreshnessStatus
@@ -184,7 +185,7 @@ public class MedicineService : IMedicineService
 
         return new MedicineDetailDto(
             m.MedicineId,
-            m.Name,
+            m.Name ?? string.Empty,
             m.BrandName,
             m.DosageStrength,
             m.Route,
@@ -212,12 +213,6 @@ public class MedicineService : IMedicineService
         return await GetAlternativesForSourceAsync(source, latitude, longitude, radiusMiles);
     }
 
-    /// <summary>
-    /// User Story 6 Substitution Engine:
-    /// 1. Matches exact Active Ingredient + Dosage Strength + Route + Dosage Form.
-    /// 2. Only displays alternatives actively verified as In Stock (IsAvailable &amp;&amp; StockQuantity > 0)
-    ///    within the user's search radius when coordinates/radius are supplied.
-    /// </summary>
     private async Task<List<AlternativeDto>> GetAlternativesForSourceAsync(
         Medicine source,
         decimal? latitude,
@@ -230,7 +225,7 @@ public class MedicineService : IMedicineService
         var candidates = await _db.Medicines
             .AsNoTracking()
             .Include(m => m.Ingredient)
-            .Include(m => m.Listings).ThenInclude(l => l.Provider)
+            .Include(m => m.Listings).ThenInclude(l => l.Provider).ThenInclude(p => p.Locations)
             .Where(m => m.MedicineId != source.MedicineId && m.IngredientId == source.IngredientId)
             .ToListAsync();
 
@@ -247,28 +242,27 @@ public class MedicineService : IMedicineService
                 continue;
 
             var inStockListings = candidate.Listings
-                .Where(l => l.IsAvailable && l.StockQuantity > 0)
+                .Where(l => (l.IsAvailable ?? true) && l.StockQuantity > 0)
                 .Select(l => new
                 {
                     Listing = l,
-                    Distance = PharmacyEvaluator.CalculateDistance(
+                    Location = PharmacyEvaluator.CalculateClosestProviderLocation(
                         latitude,
                         longitude,
-                        l.Provider.Latitude,
-                        l.Provider.Longitude
+                        l.Provider.Locations
                     )
                 })
                 .Where(x =>
                 {
                     if (!hasOrigin || !radiusMiles.HasValue)
                         return true;
-                    return x.Distance is not null && x.Distance.DistanceMiles <= radiusMiles.Value;
+                    return x.Location.Distance is not null &&
+                           x.Location.Distance.DistanceMiles <= radiusMiles.Value;
                 })
-                .OrderBy(x => x.Distance?.DistanceMiles ?? decimal.MaxValue)
+                .OrderBy(x => x.Location.Distance?.DistanceMiles ?? decimal.MaxValue)
                 .ThenBy(x => x.Listing.Price)
                 .ToList();
 
-            // User Story 6: only display if actively verified as In Stock (within radius if provided)
             if (inStockListings.Count == 0)
                 continue;
 
@@ -277,7 +271,7 @@ public class MedicineService : IMedicineService
 
             results.Add(new AlternativeDto(
                 candidate.MedicineId,
-                candidate.Name,
+                candidate.Name ?? string.Empty,
                 candidate.BrandName,
                 candidate.DosageStrength,
                 candidate.Route,
@@ -285,7 +279,7 @@ public class MedicineService : IMedicineService
                 candidate.Ingredient?.Name,
                 lowestPrice,
                 inStockListings.Count,
-                closest.Distance?.DistanceMiles,
+                closest.Location.Distance?.DistanceMiles,
                 closest.Listing.Provider.Name,
                 closest.Listing.ListingId
             ));

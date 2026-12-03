@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { medicinesApi } from '@/lib/api';
+import { recordPastSearch } from '@/lib/searchHistory';
 import type { MedicineSuggestion } from '@/types';
 
 interface MedicineSearchBarProps {
@@ -77,6 +78,7 @@ export function MedicineSearchBar({
   const selectSuggestion = (item: MedicineSuggestion) => {
     setIsOpen(false);
     setQuery(item.name);
+    recordPastSearch(item.name);
     navigate(`/medicines/${item.medicineId}`);
   };
 
@@ -84,6 +86,7 @@ export function MedicineSearchBar({
     e?.preventDefault();
     setIsOpen(false);
     const trimmed = query.trim();
+    if (trimmed) recordPastSearch(trimmed);
     if (onSearchSubmit) {
       onSearchSubmit(trimmed);
     } else {

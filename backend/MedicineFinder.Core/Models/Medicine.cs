@@ -3,7 +3,7 @@ namespace MedicineFinder.Core.Models;
 public class Medicine
 {
     public int MedicineId { get; set; }
-    public string Name { get; set; } = string.Empty;
+    public string? Name { get; set; }
     public string? BrandName { get; set; }
     public int? IngredientId { get; set; }
     public string? DosageStrength { get; set; }

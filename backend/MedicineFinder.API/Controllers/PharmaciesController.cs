@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Mvc;
 using MedicineFinder.Core.DTOs.Pharmacy;
 using MedicineFinder.Core.Interfaces;
@@ -9,27 +10,52 @@ namespace MedicineFinder.API.Controllers;
 public class PharmaciesController : ControllerBase
 {
     private readonly IPharmacyService _pharmacies;
+    private readonly ILocationService _locations;
 
-    public PharmaciesController(IPharmacyService pharmacies) => _pharmacies = pharmacies;
+    public PharmaciesController(IPharmacyService pharmacies, ILocationService locations)
+    {
+        _pharmacies = pharmacies;
+        _locations = locations;
+    }
 
-    /// <summary>Search pharmacies by name, city, proximity, and local open status.</summary>
+    private async Task<(decimal? Lat, decimal? Lng)> ResolveUserCoordinatesAsync(decimal? lat, decimal? lng)
+    {
+        if (lat.HasValue && lng.HasValue)
+            return (lat, lng);
+
+        var idClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (int.TryParse(idClaim, out var patientId))
+        {
+            var saved = (await _locations.GetByPatientAsync(patientId)).FirstOrDefault();
+            if (saved is not null)
+                return (saved.Latitude, saved.Longitude);
+        }
+
+        return (lat, lng);
+    }
+
+    /// <summary>Search pharmacies sorted closest-to-furthest using user coordinates and provider_location.</summary>
     [HttpGet]
     public async Task<IActionResult> Search([FromQuery] PharmacySearchRequest request)
     {
-        var (items, total) = await _pharmacies.SearchAsync(request);
-        return Ok(new { items, total, request.Page, request.PageSize });
+        var (lat, lng) = await ResolveUserCoordinatesAsync(request.Latitude, request.Longitude);
+        var resolved = request with { Latitude = lat, Longitude = lng };
+        var (items, total) = await _pharmacies.SearchAsync(resolved);
+        return Ok(new { items, total, resolved.Page, resolved.PageSize });
     }
 
-    /// <summary>Find pharmacies carrying a specific medicine, sorted closest-to-furthest with Open Now / Closed status.</summary>
+    /// <summary>Find pharmacies carrying a specific medicine, sorted closest-to-furthest.</summary>
     [HttpGet("by-medicine")]
     public async Task<ActionResult<List<PharmacyMedicineListingDto>>> SearchByMedicine(
         [FromQuery] PharmacyByMedicineRequest request)
     {
-        var items = await _pharmacies.SearchByMedicineAsync(request);
+        var (lat, lng) = await ResolveUserCoordinatesAsync(request.Latitude, request.Longitude);
+        var resolved = request with { Latitude = lat, Longitude = lng };
+        var items = await _pharmacies.SearchByMedicineAsync(resolved);
         return Ok(items);
     }
 
-    /// <summary>Get pharmacy details including operating hours and current Open Now status.</summary>
+    /// <summary>Get pharmacy details including coordinates and status.</summary>
     [HttpGet("{id:int}")]
     public async Task<IActionResult> GetById(
         int id,
@@ -37,7 +63,8 @@ public class PharmaciesController : ControllerBase
         [FromQuery] decimal? longitude = null,
         [FromQuery] int? utcOffsetMinutes = null)
     {
-        var result = await _pharmacies.GetByIdAsync(id, latitude, longitude, utcOffsetMinutes);
+        var (lat, lng) = await ResolveUserCoordinatesAsync(latitude, longitude);
+        var result = await _pharmacies.GetByIdAsync(id, lat, lng, utcOffsetMinutes);
         return result is null ? NotFound(new { error = "Pharmacy not found." }) : Ok(result);
     }
 }

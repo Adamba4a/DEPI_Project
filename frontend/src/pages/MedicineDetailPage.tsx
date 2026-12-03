@@ -379,7 +379,11 @@ export function MedicineDetailPage() {
                       <td>
                         <strong>{listing.provider.name}</strong>
                         <div className="field-hint">
-                          {[listing.provider.address, listing.provider.city].filter(Boolean).join(', ')}
+                          {listing.provider.address || listing.provider.city
+                            ? [listing.provider.address, listing.provider.city].filter(Boolean).join(', ')
+                            : listing.provider.latitude !== null && listing.provider.longitude !== null
+                              ? `Coords: ${listing.provider.latitude.toFixed(4)}, ${listing.provider.longitude.toFixed(4)}`
+                              : 'Location in provider_location'}
                         </div>
                       </td>
                       <td>

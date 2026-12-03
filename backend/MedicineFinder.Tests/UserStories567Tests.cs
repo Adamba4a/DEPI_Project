@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using MedicineFinder.Core.DTOs.Location;
 using MedicineFinder.Core.DTOs.Report;
 using MedicineFinder.Core.DTOs.Reservation;
 using MedicineFinder.Core.Models;
@@ -25,7 +26,6 @@ public class UserStories567Tests
         var paracetamol = new ActiveIngredient { IngredientId = 1, Name = "Paracetamol" };
         db.ActiveIngredients.Add(paracetamol);
 
-        // Source medicine: 500 mg Oral Tablet
         var panadol = new Medicine
         {
             MedicineId = 1,
@@ -36,7 +36,6 @@ public class UserStories567Tests
             Route = "Oral",
             DosageForm = "Tablet"
         };
-        // Valid equivalent: exact same ingredient, 500 mg, Oral, Tablet
         var adol = new Medicine
         {
             MedicineId = 2,
@@ -47,7 +46,6 @@ public class UserStories567Tests
             Route = "Oral",
             DosageForm = "Tablet"
         };
-        // Invalid equivalent: Liquid instead of Tablet
         var panadolSyrup = new Medicine
         {
             MedicineId = 3,
@@ -58,7 +56,6 @@ public class UserStories567Tests
             Route = "Oral",
             DosageForm = "Liquid"
         };
-        // Invalid equivalent: 1000 mg instead of 500 mg
         var panadolStrong = new Medicine
         {
             MedicineId = 4,
@@ -69,7 +66,6 @@ public class UserStories567Tests
             Route = "Oral",
             DosageForm = "Tablet"
         };
-        // Valid formula, but ONLY in stock far away (outside 5 mi radius)
         var cetalFar = new Medicine
         {
             MedicineId = 5,
@@ -83,39 +79,21 @@ public class UserStories567Tests
 
         db.Medicines.AddRange(panadol, adol, panadolSyrup, panadolStrong, cetalFar);
 
-        // Near pharmacy (~0.6 mi from Tahrir 30.0444, 31.2357)
-        var nearPharmacy = new Provider
-        {
-            ProviderId = 1,
-            Name = "Nile Pharmacy",
-            City = "Cairo",
-            Address = "15 Tahrir Square",
-            Latitude = 30.044400m,
-            Longitude = 31.235700m
-        };
-        // Far pharmacy (~6.2 mi from Tahrir)
-        var farPharmacy = new Provider
-        {
-            ProviderId = 2,
-            Name = "Heliopolis Care Pharmacy",
-            City = "Cairo",
-            Address = "25 Baghdad St",
-            Latitude = 30.087800m,
-            Longitude = 31.326200m
-        };
+        var nearPharmacy = new Provider { ProviderId = 1, Name = "Nile Pharmacy", IsClosed = false };
+        var farPharmacy = new Provider { ProviderId = 2, Name = "Heliopolis Care Pharmacy", IsClosed = false };
         db.Providers.AddRange(nearPharmacy, farPharmacy);
 
+        db.ProviderLocations.AddRange(
+            new ProviderLocation { LocationId = 1, ProviderId = 1, Latitude = 30.044400m, Longitude = 31.235700m },
+            new ProviderLocation { LocationId = 2, ProviderId = 2, Latitude = 30.087800m, Longitude = 31.326200m }
+        );
+
         db.Listings.AddRange(
-            // Panadol out of stock nearby, in stock far away
             new Listing { ListingId = 1, MedicineId = 1, ProviderId = 1, Price = 55m, StockQuantity = 0, IsAvailable = false },
             new Listing { ListingId = 2, MedicineId = 1, ProviderId = 2, Price = 54m, StockQuantity = 5, IsAvailable = true },
-            // Adol in stock nearby
             new Listing { ListingId = 3, MedicineId = 2, ProviderId = 1, Price = 42m, StockQuantity = 3, IsAvailable = true },
-            // Syrup in stock nearby (must be excluded due to dosage form)
             new Listing { ListingId = 4, MedicineId = 3, ProviderId = 1, Price = 60m, StockQuantity = 10, IsAvailable = true },
-            // 1000 mg in stock nearby (must be excluded due to dosage strength)
             new Listing { ListingId = 5, MedicineId = 4, ProviderId = 1, Price = 70m, StockQuantity = 10, IsAvailable = true },
-            // Cetal only in stock at far pharmacy (outside 5-mile radius)
             new Listing { ListingId = 6, MedicineId = 5, ProviderId = 2, Price = 40m, StockQuantity = 8, IsAvailable = true }
         );
 
@@ -157,7 +135,6 @@ public class UserStories567Tests
         await using var db = await SeedClinicalAndPharmacyDataAsync();
         var waitlistService = new WaitlistService(db);
 
-        // Subscribe to Panadol within 3 miles of Tahrir Square (currently listing 1 is 0 stock, listing 2 is > 5 miles away)
         var entry = await waitlistService.AddToWaitlistAsync(1, new CreateWaitlistRequest(
             MedicineId: 1,
             Latitude: 30.044400m,
@@ -168,7 +145,6 @@ public class UserStories567Tests
         Assert.Empty(entry.Matches);
         Assert.Empty(await waitlistService.CheckNotificationsForPatientAsync(1));
 
-        // Simulate incoming pharmacy inventory update at Nile Pharmacy (0 mi away)
         var nearListing = await db.Listings.FindAsync(1);
         nearListing!.StockQuantity = 10;
         nearListing.IsAvailable = true;
@@ -181,17 +157,32 @@ public class UserStories567Tests
     }
 
     [Fact]
+    public async Task LocationService_PersistsUserLocationAndDeduplicatesUnchangedCoords()
+    {
+        await using var db = await SeedClinicalAndPharmacyDataAsync();
+        var locationService = new LocationService(db);
+
+        var saved1 = await locationService.SaveLocationAsync(1, new CreateLocationRequest(30.044400m, 31.235700m));
+        var saved2 = await locationService.SaveLocationAsync(1, new CreateLocationRequest(30.044410m, 31.235710m));
+
+        Assert.Equal(saved1.LocationId, saved2.LocationId);
+        Assert.Single(await locationService.GetByPatientAsync(1));
+
+        var saved3 = await locationService.SaveLocationAsync(1, new CreateLocationRequest(30.087800m, 31.326200m));
+        Assert.NotEqual(saved1.LocationId, saved3.LocationId);
+        Assert.Equal(2, (await locationService.GetByPatientAsync(1)).Count);
+    }
+
+    [Fact]
     public async Task ReservationService_DecrementsAndRestoresStock_AndLogsStockHistory()
     {
         await using var db = await SeedClinicalAndPharmacyDataAsync();
         var reservationService = new ReservationService(db);
 
-        // Out-of-stock listing cannot be reserved
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             reservationService.CreateAsync(1, new CreateReservationRequest(1))
         );
 
-        // Reserve listing 3 (Adol, initial stock = 3)
         var created = await reservationService.CreateAsync(1, new CreateReservationRequest(3));
         Assert.Equal("Pending", created.Status);
 
@@ -199,7 +190,6 @@ public class UserStories567Tests
         Assert.Equal(2, listingAfterReserve!.StockQuantity);
         Assert.True(listingAfterReserve.IsAvailable);
 
-        // Cancel reservation => restores stock to 3 and logs Cancellation
         var cancelled = await reservationService.CancelAsync(1, created.ReservationId);
         Assert.True(cancelled);
 
@@ -220,7 +210,6 @@ public class UserStories567Tests
 
         var reservation = await reservationService.CreateAsync(1, new CreateReservationRequest(3));
 
-        // Rejects non-standard category
         await Assert.ThrowsAsync<ArgumentException>(() =>
             reportService.CreateUserReportAsync(1, new CreateUserReportRequest(
                 ReservationId: reservation.ReservationId,
@@ -230,7 +219,6 @@ public class UserStories567Tests
             ))
         );
 
-        // Accepts standardized category + optional photo URL
         var report = await reportService.CreateUserReportAsync(1, new CreateUserReportRequest(
             ReservationId: reservation.ReservationId,
             ListingId: 3,
