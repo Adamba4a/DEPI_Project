@@ -163,8 +163,6 @@ export function MedicineDetailPage() {
           {[
             detail.brandName ? `Brand: ${detail.brandName}` : null,
             detail.ingredientName ? `Active ingredient: ${detail.ingredientName}` : null,
-            detail.dosageForm,
-            detail.route,
           ]
             .filter(Boolean)
             .join(' · ')}
@@ -174,12 +172,6 @@ export function MedicineDetailPage() {
           <div className="summary-stat">
             <span className="field-hint">Lowest available price</span>
             <strong>{lowestPrice !== null ? `EGP ${lowestPrice.toFixed(2)}` : 'Out of stock'}</strong>
-          </div>
-          <div className="summary-stat">
-            <span className="field-hint">Pharmacies with stock</span>
-            <strong>
-              {availableListings.length} of {detail.listings.length} providers
-            </strong>
           </div>
           <div className="summary-stat">
             <span className="field-hint">Distance origin</span>
@@ -463,9 +455,8 @@ export function MedicineDetailPage() {
               Verified Equivalent Alternatives
             </h2>
             <p className="field-hint" style={{ margin: 0 }}>
-              Strictly matches exact Active Ingredient ({detail.ingredientName ?? 'N/A'}), Strength (
-              {detail.dosageStrength ?? 'N/A'}), Route ({detail.route ?? 'N/A'}), and Form (
-              {detail.dosageForm ?? 'N/A'}) — verified In Stock within your radius.
+              Strictly matches exact Active Ingredient ({detail.ingredientName ?? 'N/A'}) and Strength (
+              {detail.dosageStrength ?? 'N/A'}) — verified In Stock within your radius.
             </p>
           </div>
 
@@ -504,7 +495,7 @@ export function MedicineDetailPage() {
                     <strong>{alt.name}</strong> {alt.dosageStrength ?? ''}{' '}
                     {alt.brandName ? `(${alt.brandName})` : ''}
                     <div className="field-hint">
-                      {[alt.ingredientName, alt.route, alt.dosageForm].filter(Boolean).join(' · ')}
+                      {alt.ingredientName ?? ''}
                     </div>
                   </div>
                   <span className="status-badge status-available">✓ In stock</span>

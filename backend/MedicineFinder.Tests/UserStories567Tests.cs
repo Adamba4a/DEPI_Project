@@ -184,7 +184,13 @@ public class UserStories567Tests
         );
 
         var created = await reservationService.CreateAsync(1, new CreateReservationRequest(3));
-        Assert.Equal("Pending", created.Status);
+        Assert.Equal("Confirmed", created.Status);
+
+        // Legacy Pending row with StockQuantity > 0 is also returned as Confirmed
+        db.Reservations.Add(new Reservation { PatientId = 1, ListingId = 3, Status = "Pending", ReservedAt = DateTime.UtcNow });
+        await db.SaveChangesAsync();
+        var mine = await reservationService.GetByPatientAsync(1);
+        Assert.All(mine, r => Assert.Equal("Confirmed", r.Status));
 
         var listingAfterReserve = await db.Listings.FindAsync(3);
         Assert.Equal(2, listingAfterReserve!.StockQuantity);

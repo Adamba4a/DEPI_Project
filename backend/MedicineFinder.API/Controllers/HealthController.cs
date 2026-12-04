@@ -16,21 +16,14 @@ public class HealthController : ControllerBase
     [HttpGet]
     public IActionResult Get() => Ok(new { status = "healthy", timestamp = DateTime.UtcNow });
 
-    /// <summary>Verify database connectivity and table access.</summary>
+    /// <summary>Verify database connectivity and table access, surfacing exact SQL errors if unreachable.</summary>
     [HttpGet("db")]
     public async Task<IActionResult> CheckDb(CancellationToken cancellationToken)
     {
         try
         {
-            var canConnect = await _db.Database.CanConnectAsync(cancellationToken);
-            if (!canConnect)
-            {
-                return StatusCode(StatusCodes.Status503ServiceUnavailable, new
-                {
-                    status = "unreachable",
-                    error = "Database connection returned false."
-                });
-            }
+            await _db.Database.OpenConnectionAsync(cancellationToken);
+            await _db.Database.CloseConnectionAsync();
 
             var medicineCount = await _db.Medicines.CountAsync(cancellationToken);
             var providerCount = await _db.Providers.CountAsync(cancellationToken);

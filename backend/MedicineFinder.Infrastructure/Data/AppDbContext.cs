@@ -163,7 +163,7 @@ public class AppDbContext : DbContext
             e.Property(x => x.ReservationId).HasColumnName("reservation_id");
             e.Property(x => x.PatientId).HasColumnName("patient_id");
             e.Property(x => x.ListingId).HasColumnName("listing_id");
-            e.Property(x => x.Status).HasColumnName("status").HasMaxLength(50).HasDefaultValue("Pending");
+            e.Property(x => x.Status).HasColumnName("status").HasMaxLength(50).HasDefaultValue("Confirmed");
             e.Property(x => x.ReservedAt).HasColumnName("reserved_at").HasDefaultValueSql("SYSDATETIME()");
             e.HasOne(x => x.Patient).WithMany(x => x.Reservations).HasForeignKey(x => x.PatientId);
             e.HasOne(x => x.Listing).WithMany(x => x.Reservations).HasForeignKey(x => x.ListingId);

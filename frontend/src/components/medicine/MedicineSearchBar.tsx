@@ -13,7 +13,7 @@ interface MedicineSearchBarProps {
 export function MedicineSearchBar({
   initialQuery = '',
   onSearchSubmit,
-  placeholder = 'Search by brand name (e.g., Panadol, Advil) or active ingredient (e.g., Paracetamol, Ibuprofen)',
+  placeholder = 'Search by medicine name or active ingredient',
 }: MedicineSearchBarProps) {
   const navigate = useNavigate();
   const inputId = useId();
@@ -117,7 +117,7 @@ export function MedicineSearchBar({
       <form className="search-form" onSubmit={submitSearch} role="search">
         <div className="search-input-col">
           <label htmlFor={inputId} className="field-label">
-            Search Medication (Brand Name or Active Ingredient)
+            Search by medicine name or active ingredient
           </label>
           <input
             id={inputId}
@@ -138,8 +138,8 @@ export function MedicineSearchBar({
           />
           <p className="field-hint" style={{ marginTop: '0.3rem' }}>
             {query.trim().length > 0 && query.trim().length < 3
-              ? `Type ${3 - query.trim().length} more character(s) for live brand & ingredient suggestions.`
-              : 'Live brand and active ingredient suggestions appear after 3 characters.'}
+              ? `Type ${3 - query.trim().length} more character(s) for live medicine & active ingredient suggestions.`
+              : 'Live medicine name and active ingredient suggestions appear after 3 characters.'}
           </p>
         </div>
 
@@ -173,7 +173,6 @@ export function MedicineSearchBar({
                   <strong>{item.name}</strong>
                   {item.brandName ? ` (${item.brandName})` : ''}
                   {item.dosageStrength ? ` · ${item.dosageStrength}` : ''}
-                  {item.dosageForm ? ` ${item.dosageForm}` : ''}
                   <div className="autocomplete-meta">
                     {item.ingredientName ? `Ingredient: ${item.ingredientName}` : 'No ingredient listed'} ·{' '}
                     <span className="match-pill">Matched {item.matchType}</span>

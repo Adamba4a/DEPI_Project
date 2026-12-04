@@ -7,8 +7,6 @@ import type { MedicineItem } from '@/types';
 export function MedicinesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const queryParam = searchParams.get('query') ?? '';
-  const formParam = searchParams.get('dosageForm') ?? '';
-  const routeParam = searchParams.get('route') ?? '';
 
   const [items, setItems] = useState<MedicineItem[]>([]);
   const [total, setTotal] = useState(0);
@@ -23,8 +21,6 @@ export function MedicinesPage() {
     medicinesApi
       .search({
         query: queryParam || undefined,
-        dosageForm: formParam || undefined,
-        route: routeParam || undefined,
         page: 1,
         pageSize: 25,
       })
@@ -46,7 +42,7 @@ export function MedicinesPage() {
     return () => {
       cancelled = true;
     };
-  }, [queryParam, formParam, routeParam]);
+  }, [queryParam]);
 
   const updateFilter = (key: string, value: string) => {
     const next = new URLSearchParams(searchParams);
@@ -63,43 +59,6 @@ export function MedicinesPage() {
           initialQuery={queryParam}
           onSearchSubmit={(q) => updateFilter('query', q)}
         />
-
-        <div className="filter-bar">
-          <div className="field-group" style={{ minWidth: '180px' }}>
-            <label htmlFor="filter-form" className="field-label">
-              Dosage Form
-            </label>
-            <select
-              id="filter-form"
-              className="input-control"
-              value={formParam}
-              onChange={(e) => updateFilter('dosageForm', e.target.value)}
-            >
-              <option value="">All forms</option>
-              <option value="Tablet">Tablet</option>
-              <option value="Capsule">Capsule</option>
-              <option value="Syrup">Syrup</option>
-              <option value="Injection">Injection</option>
-            </select>
-          </div>
-
-          <div className="field-group" style={{ minWidth: '180px' }}>
-            <label htmlFor="filter-route" className="field-label">
-              Route
-            </label>
-            <select
-              id="filter-route"
-              className="input-control"
-              value={routeParam}
-              onChange={(e) => updateFilter('route', e.target.value)}
-            >
-              <option value="">All routes</option>
-              <option value="Oral">Oral</option>
-              <option value="Topical">Topical</option>
-              <option value="IV">IV</option>
-            </select>
-          </div>
-        </div>
       </section>
 
       {error && (
@@ -133,13 +92,13 @@ export function MedicinesPage() {
                     <div>
                       <h2 style={{ marginBottom: '0.25rem' }}>{med.name}</h2>
                       <p className="field-hint" style={{ margin: 0 }}>
-                        {[med.brandName, med.dosageStrength, med.dosageForm, med.route].filter(Boolean).join(' · ')}
+                        {[med.brandName, med.dosageStrength].filter(Boolean).join(' · ')}
                       </p>
                     </div>
                     <span
                       className={`status-badge ${med.availableProviderCount > 0 ? 'status-available' : 'status-unavailable'}`}
                     >
-                      {med.availableProviderCount > 0 ? `✓ ${med.availableProviderCount} in stock` : '✗ Out of stock'}
+                      {med.availableProviderCount > 0 ? 'in stock' : 'Out of stock'}
                     </span>
                   </div>
 

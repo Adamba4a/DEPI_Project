@@ -5,7 +5,7 @@ public class Reservation
     public int ReservationId { get; set; }
     public int PatientId { get; set; }
     public int ListingId { get; set; }
-    public string Status { get; set; } = "Pending";
+    public string Status { get; set; } = "Confirmed";
     public DateTime? ReservedAt { get; set; }
 
     // Navigation

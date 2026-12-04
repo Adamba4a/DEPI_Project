@@ -1,16 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { MedicineSearchBar } from '@/components/medicine/MedicineSearchBar';
 import { useAuth } from '@/context/AuthContext';
 import { LOCATION_PRESETS, useUserLocation } from '@/hooks/useUserLocation';
 import { pharmaciesApi, shortagesApi } from '@/lib/api';
 import type { PharmacyItem, ShortageAlert } from '@/types';
 
-const QUICK_SEARCHES = ['Panadol', 'Paracetamol', 'Brufen', 'Ibuprofen', 'Amoclan', 'Glucophage'] as const;
-
 export function DashboardPage() {
   const { user, isAuthenticated } = useAuth();
-  const navigate = useNavigate();
   const { location, permissionStatus, locationError, requestGpsLocation, selectPreset } = useUserLocation();
 
   const [shortages, setShortages] = useState<ShortageAlert[]>([]);
@@ -71,22 +68,6 @@ export function DashboardPage() {
 
         <div className="surface-blue">
           <MedicineSearchBar />
-
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '1rem', alignItems: 'center' }}>
-            <span className="field-hint" style={{ fontWeight: 600 }}>
-              Quick examples:
-            </span>
-            {QUICK_SEARCHES.map((term) => (
-              <button
-                key={term}
-                type="button"
-                className="chip-button"
-                onClick={() => navigate(`/medicines?query=${encodeURIComponent(term)}`)}
-              >
-                {term}
-              </button>
-            ))}
-          </div>
         </div>
       </section>
 

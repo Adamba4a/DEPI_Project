@@ -35,7 +35,7 @@ public class ReservationService : IReservationService
         {
             PatientId = patientId,
             ListingId = request.ListingId,
-            Status = "Pending",
+            Status = "Confirmed",
             ReservedAt = now
         };
 
@@ -81,7 +81,7 @@ public class ReservationService : IReservationService
                 r.Listing.Provider.Name,
                 null,
                 r.Listing.Price,
-                r.Status,
+                r.Status == "Pending" && r.Listing.StockQuantity > 0 ? "Confirmed" : r.Status,
                 r.ReservedAt ?? DateTime.UtcNow
             ))
             .ToListAsync();
